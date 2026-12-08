@@ -75,7 +75,7 @@
       const name = String(file.name || '').toLowerCase();
       const format = String(file.format || '').toLowerCase();
       return !file.private && /\.(mp4|m4v|webm|ogv)$/.test(name) &&
-        !/(sample|spectrogram|thumbnail|_thumb|_small|_orig\.)/.test(name) &&
+        !/(sample|spectrogram|thumbnail|_thumb|_small\./)/.test(name) &&
         !/(metadata|item tile|spectrogram|thumbnail)/.test(format);
     }).sort((a,b) => {
       const codecRank = file => /\.(mp4|m4v)$/i.test(file.name || '') ? 0 : /\.webm$/i.test(file.name || '') ? 1 : 2;
@@ -262,7 +262,7 @@
       if (request !== state.relatedRequest || state.current?.id !== current.id) return;
       state.related = items;
       $('upNextCount').textContent = items.length ? items.length + ' items' : '';
-      $('upNextList').innerHTML = items.map(v => '<button type="button" class="next-item" data-next-id="' + esc(v.id) + '"><div class="next-thumb"><img loading="lazy" decoding="async" src="' + esc(v.thumbnail) + '"' + (v.thumbnailFallback ? ' data-fallback="' + esc(v.thumbnailFallback) + '"' : '') + ' alt="" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback}else{this.remove()}"></div><div class="next-copy"><div class="next-title">' + esc(v.title) + '</span><span class="next-sub">' + esc(v.creator) + '</span><span class="next-reason">' + esc(v.relatedReason) + '</span></span></button>').join('') || '<div class="related-status">No close catalogue matches were found for this item.</div>';
+      $('upNextList').innerHTML = items.map(v => '<button type="button" class="next-item" data-next-id="' + esc(v.id) + '"><span class="next-thumb"><img loading="lazy" decoding="async" src="' + esc(v.thumbnail) + '"' + (v.thumbnailFallback ? ' data-fallback="' + esc(v.thumbnailFallback) + '"' : '') + ' alt="" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback}else{this.remove()}"></span><span class="next-copy"><span class="next-title">' + esc(v.title) + '</span><span class="next-sub">' + esc(v.creator) + '</span><span class="next-reason">' + esc(v.relatedReason) + '</span></span></button>').join('') || '<div class="related-status">No close catalogue matches were found for this item.</div>';
     }).catch(() => {
       if (request === state.relatedRequest) $('upNextList').innerHTML = '<div class="related-status">Related items could not be loaded right now.</div>';
     });
