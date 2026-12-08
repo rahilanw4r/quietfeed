@@ -174,7 +174,7 @@
     const creator = escapeHTML(v.creator);
     const stats = v.source === 'Internet Archive' ? (v.views ? compact(v.views) + ' downloads' : 'Internet Archive') : (v.views ? compact(v.views) + ' views' : 'PeerTube');
     return '<article class="video-card" data-video-id="' + escapeHTML(v.id) + '" tabindex="0" role="button" aria-label="Watch ' + escapeHTML(v.title) + '">' +
-      '<div class="thumbnail-wrap"><img loading="lazy" src="' + escapeHTML(v.thumbnail || '') + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
+      '<div class="thumbnail-wrap"><img loading="lazy" src="' + escapeHTML(v.thumbnail || '') + '" alt="" onerror="this.remove()">' +
       (v.isLive ? '<span class="live-label">LIVE</span>' : (v.duration ? '<span class="duration">' + formatDuration(v.duration) + '</span>' : '')) + '</div>' +
       '<div class="card-details"><div class="source-avatar">' + (v.source === 'PeerTube' ? 'P' : 'IA') + '</div><div class="card-copy"><p class="card-title">' + escapeHTML(v.title) + '</p><div class="card-creator">' + creator + '</div><div class="card-stats">' + escapeHTML(v.source) + ' · ' + escapeHTML(stats) + '</div></div>' +
       '<button class="card-menu" data-save-id="' + escapeHTML(v.id) + '" aria-label="Save video" title="Save video">' + (saved.has(v.id) ? '♥' : '♡') + '</button></div></article>';
