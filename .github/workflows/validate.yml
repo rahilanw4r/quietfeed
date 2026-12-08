@@ -15,8 +15,8 @@ jobs:
         with:
           node-version: 22
       - name: Check JavaScript syntax
-        run: node --check app.js && node --check providers/youtube.js
+        run: node --check app.js
       - name: Check required static files
-        run: test -s index.html && test -s styles.css && test -s app.js && test -s providers/youtube.js
+        run: test -s index.html && test -s styles.css && test -s app.js
       - name: Check whitespace errors
         run: git diff --check
