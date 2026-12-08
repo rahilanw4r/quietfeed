@@ -40,7 +40,7 @@
     if (typeof value === 'number' && Number.isFinite(value)) return value;
     const text = String(value || '').trim();
     if (!text) return 0;
-    if (/^\\d+(?:\\.\\d+)?$/.test(text)) return Number(text);
+    if (/^\d+(?:\.\d+)?$/.test(text)) return Number(text);
     const parts = text.split(':').map(Number);
     if (parts.some(part => !Number.isFinite(part))) return 0;
     return parts.reduce((total, part) => total * 60 + part, 0);
