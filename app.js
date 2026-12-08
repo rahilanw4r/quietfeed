@@ -11,8 +11,10 @@
     current: null, aspect: '16:9', loading: false, hasMore: true,
     searchMode: false, requestId: 0
   };
-  const saved = new Set(readStore('quietfeed:saved', []));
-  let history = readStore('quietfeed:history', []);
+  const savedRecords = readStore('quietfeed:saved', []).filter(item => item && typeof item === 'object' && item.id);
+  const saved = new Set(savedRecords.map(item => item.id));
+  let history = readStore('quietfeed:history', []).filter(item => item && typeof item === 'object' && item.id);
+  const library = new Map([...savedRecords, ...history].map(item => [item.id, item]));
   let toastTimer;
 
   function readStore(key, fallback) {
@@ -107,7 +109,7 @@
     return records.filter(Boolean);
   }
   async function fetchPeerTube({query='', start=0, category='', live=false, shorts=false, sort='-trending'} = {}) {
-    const terms = [query, category].filter(Boolean).join(' ').trim();
+    const terms = [query, category].filter(Boolean).join(' ').trim() || 'the';
     const params = new URLSearchParams({count:String(PAGE_SIZE), start:String(start), sort, nsfw:'false'});
     if (terms) params.set('search', terms);
     if (live) params.set('isLive','true');
@@ -142,8 +144,7 @@
     const isHistory = state.view === 'history';
     const isSaved = state.view === 'saved';
     if (isSaved || isHistory) {
-      const ids = isSaved ? [...saved] : history;
-      const local = ids.map(id => state.results.find(v => v.id === id)).filter(Boolean);
+      const local = isSaved ? [...saved].map(id => library.get(id)).filter(Boolean) : history;
       state.results = local;
       renderGrid(); state.loading = false; return;
     }
@@ -156,6 +157,7 @@
     if (state.view === 'shorts') peer = peer.filter(v => v.duration > 0 && v.duration <= 90);
     if (state.view === 'live') peer = peer.filter(v => v.isLive);
     const fresh = dedupe([...peer, ...archive]);
+    fresh.forEach(video => library.set(video.id, video));
     state.results = reset ? fresh : dedupe([...state.results, ...fresh]);
     state.hasMore = peer.length >= PAGE_SIZE || archive.length >= 5;
     if (pt.status === 'rejected' && ia.status === 'rejected') {
@@ -215,8 +217,9 @@
     $('saveCurrent').textContent = saved.has(video.id) ? '♥ Saved' : '♡ Save';
     document.querySelectorAll('.aspect-button').forEach(b => b.classList.toggle('active', b.dataset.aspect === '16:9'));
     mountPlayer(video, $('playerFrame'), false);
-    const entry = [video.id, ...history.filter(id => id !== video.id)].slice(0,100);
-    history = entry; writeStore('quietfeed:history', history);
+    library.set(video.id, video);
+    history = [video, ...history.filter(item => item.id !== video.id)].slice(0,100);
+    writeStore('quietfeed:history', history);
     renderUpNext();
     window.scrollTo({top:0,behavior:'instant'});
   }
@@ -251,8 +254,12 @@
   }
   function toggleSave(id) {
     if (saved.has(id)) { saved.delete(id); notify('Removed from saved videos'); }
-    else { saved.add(id); notify('Saved to this browser'); }
-    writeStore('quietfeed:saved', [...saved]);
+    else {
+      const video = library.get(id) || state.current || state.results.find(item => item.id === id);
+      if (!video) return;
+      library.set(id, video); saved.add(id); notify('Saved to this browser');
+    }
+    writeStore('quietfeed:saved', [...saved].map(key => library.get(key)).filter(Boolean));
     if (state.current?.id === id) $('saveCurrent').textContent = saved.has(id) ? '♥ Saved' : '♡ Save';
     if (state.view === 'saved') loadFeed({reset:true});
     else renderGrid();
