@@ -195,7 +195,7 @@
         duration:parseDuration((file && file.length) || meta.runtime || 0),
         views:Number(item.downloads || 0),
         thumbnail, thumbnailFallback:bestThumbnail ? fallbackThumbnail : '',
-        accessRestricted:restrictedVideoFiles && !directFile,
+        accessRestricted:Boolean((restrictedVideoFiles && !directFile) || meta['access-restricted-item'] || meta.access === 'restricted' || meta.access_restricted === true),
         stream:directPlayback ? fileURL(item.identifier, directFile.name) : '',
         original:'https://archive.org/details/' + encodeURIComponent(item.identifier),
         description:String(item.description || meta.description || '').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,1800),
