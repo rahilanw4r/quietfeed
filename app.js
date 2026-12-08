@@ -75,7 +75,7 @@
       const name = String(file.name || '').toLowerCase();
       const format = String(file.format || '').toLowerCase();
       return !file.private && /\.(mp4|m4v|webm|ogv)$/.test(name) &&
-        !/(sample|spectrogram|thumbnail|_thumb|_small\./)/.test(name) &&
+        !/(sample|spectrogram|thumbnail|_thumb|_small)/.test(name) &&
         !/(metadata|item tile|spectrogram|thumbnail)/.test(format);
     }).sort((a,b) => {
       const codecRank = file => /\.(mp4|m4v)$/i.test(file.name || '') ? 0 : /\.webm$/i.test(file.name || '') ? 1 : 2;
@@ -476,6 +476,8 @@
   $('backButton').addEventListener('click', goBack);
   $('saveCurrent').addEventListener('click', () => state.current && toggleSave(state.current.id));
   $('sortSelect').addEventListener('change', () => {
+    state.requestId++;
+    state.loading = false;
     state.sort = $('sortSelect').value;
     loadFeed({reset:true});
   });
