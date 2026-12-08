@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f5f4f0" />
+  <meta name="description" content="QuietFeed — an account-free place to discover and watch videos from the open web." />
+  <title>QuietFeed — Watch without the noise</title>
+  <link rel="preconnect" href="https://sepiasearch.org" />
+  <link rel="preconnect" href="https://archive.org" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" data-view="home" aria-label="QuietFeed home">
+        <span class="brand-mark">q</span><span>quietfeed</span>
+      </a>
+      <div class="side-label">DISCOVER</div>
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="home"><span class="nav-icon">⌂</span>Home</button>
+        <button class="nav-item" data-view="shorts"><span class="nav-icon">▯</span>Shorts</button>
+        <button class="nav-item" data-view="live"><span class="nav-icon">◉</span>Live</button>
+        <button class="nav-item" data-view="saved"><span class="nav-icon">♡</span>Saved</button>
+        <button class="nav-item" data-view="history"><span class="nav-icon">↺</span>History</button>
+      </nav>
+      <div class="side-divider"></div>
+      <div class="side-label">TOPICS</div>
+      <nav class="topic-nav" aria-label="Video categories">
+        <button class="topic-item" data-category="Technology">Technology</button>
+        <button class="topic-item" data-category="Gaming">Gaming</button>
+        <button class="topic-item" data-category="Music">Music</button>
+        <button class="topic-item" data-category="Sports">Sports</button>
+        <button class="topic-item" data-category="Comedy">Comedy</button>
+        <button class="topic-item" data-category="Science">Science</button>
+        <button class="topic-item" data-category="News">News</button>
+        <button class="topic-item" data-category="Animation">Movies & animation</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="privacy-note"><span class="privacy-dot"></span><span>Private by default<br/><small>No account. No tracking.</small></span></div>
+        <button class="theme-toggle" id="themeToggle"><span id="themeIcon">☾</span><span id="themeLabel">Dark appearance</span></button>
+        <div class="side-foot">QuietFeed · Open web video</div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu icon-button" id="menuToggle" aria-label="Open menu">☰</button>
+        <div class="mobile-brand">quietfeed</div>
+        <form class="search-form" id="searchForm" role="search">
+          <span class="search-symbol">⌕</span>
+          <input id="searchInput" type="search" placeholder="Search videos, creators, topics…" autocomplete="off" aria-label="Search videos" />
+          <kbd>/</kbd>
+          <button type="submit" class="search-submit">Search</button>
+        </form>
+        <button class="icon-button" id="refreshButton" title="Refresh feed" aria-label="Refresh feed">↻</button>
+      </header>
+
+      <section class="content-view" id="contentView">
+        <div class="page-heading">
+          <div><div class="eyebrow" id="eyebrow">THE OPEN VIDEO WEB</div><h1 id="pageTitle">Discover</h1><p id="pageSubtitle">A quieter way to find something worth watching.</p></div>
+          <div class="heading-actions" id="headingActions"></div>
+        </div>
+        <div class="filter-row" id="filterRow">
+          <div class="chip-group" id="sourceFilters">
+            <button class="filter-chip selected" data-source="all">All sources</button>
+            <button class="filter-chip" data-source="PeerTube">PeerTube</button>
+            <button class="filter-chip" data-source="Internet Archive">Internet Archive</button>
+          </div>
+          <span class="result-count" id="resultCount"></span>
+        </div>
+        <div class="video-grid" id="videoGrid" aria-live="polite"></div>
+        <div class="load-more-wrap" id="loadMoreWrap"><button class="load-more" id="loadMore">Load more</button></div>
+        <div class="empty-state hidden" id="emptyState"><div class="empty-mark">—</div><h2 id="emptyTitle">Nothing here yet</h2><p id="emptyText">Try another topic or check back in a moment.</p><button class="text-button" id="emptyAction">Explore videos</button></div>
+      </section>
+
+      <section class="theater hidden" id="theater">
+        <div class="theater-top"><button class="back-button" id="backButton">← <span>Back to feed</span></button><div class="theater-tools"><button class="aspect-button active" data-aspect="16:9">16:9</button><button class="aspect-button" data-aspect="9:16">9:16</button></div></div>
+        <div class="watch-layout">
+          <div class="watch-main">
+            <div class="player-frame" id="playerFrame"><div class="player-placeholder">Choose a video to start watching</div></div>
+            <div class="watch-info"><div class="watch-kicker" id="watchSource"></div><h1 id="watchTitle"></h1><div class="watch-meta" id="watchMeta"></div><div class="watch-description" id="watchDescription"></div><div class="watch-actions"><button class="action-button" id="saveCurrent">♡ Save</button><a class="action-button" id="originalLink" href="#" target="_blank" rel="noopener noreferrer">↗ Original source</a></div></div>
+          </div>
+          <aside class="up-next"><div class="up-next-heading">Up next <span id="upNextCount"></span></div><div id="upNextList"></div></aside>
+        </div>
+      </section>
+
+      <section class="shorts-view hidden" id="shortsView">
+        <div class="shorts-header"><button class="back-button" id="shortsBack">← Back</button><div><div class="eyebrow">VERTICAL WATCH</div><h1>Shorts</h1></div><div class="shorts-topics" id="shortTopics"><button class="filter-chip selected" data-short-topic="all">For you</button><button class="filter-chip" data-short-topic="Technology">Tech</button><button class="filter-chip" data-short-topic="Science">Science</button><button class="filter-chip" data-short-topic="Music">Music</button><button class="filter-chip" data-short-topic="Gaming">Gaming</button></div></div>
+        <div class="shorts-stage"><button class="short-nav prev" id="shortPrev" aria-label="Previous short">↑</button><div class="short-player" id="shortPlayer"><div class="short-loading">Finding short videos…</div></div><button class="short-nav next" id="shortNext" aria-label="Next short">↓</button></div>
+        <div class="shorts-counter" id="shortCounter"></div>
+      </section>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="./app.js" defer></script>
+</body>
+</html>
