@@ -221,11 +221,16 @@
       params.set('rows', '30');
       params.set('page', String(page));
       params.set('output', 'json');
-      const response = await fetch(SEARCH_API + '?' + params.toString(), {signal:AbortSignal.timeout(18000)});
-      if (!response.ok) throw new Error('Internet Archive search returned ' + response.status);
-      const data = await response.json();
-      return {index, docs:data.response?.docs || [], total:Number(data.response?.numFound || 0)};
+      try {
+        const response = await fetch(SEARCH_API + '?' + params.toString(), {signal:AbortSignal.timeout(18000)});
+        if (!response.ok) return {index, docs:[], total:0, failed:true};
+        const data = await response.json();
+        return {index, docs:data.response?.docs || [], total:Number(data.response?.numFound || 0)};
+      } catch {
+        return {index, docs:[], total:0, failed:true};
+      }
     }));
+    if (searches.every(batch => batch.failed)) throw new Error('All Internet Archive search queries failed.');
     const unique = new Map();
     searches.sort((a,b) => a.index - b.index).forEach(batch => {
       batch.docs.forEach(doc => {
