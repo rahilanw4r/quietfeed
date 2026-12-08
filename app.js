@@ -350,7 +350,7 @@
     $('theater').classList.add('hidden');
     $('shortsView').classList.add('hidden');
     $('contentView').classList.remove('hidden');
-    document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+    document.querySelectorAll('.nav-item,.mobile-nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === view));
     const titles = {
       home:['Discover','Explore playable films, documentaries, animation and rare footage.','THE INTERNET ARCHIVE'],
       shorts:['Short videos','Short-form videos found in the Internet Archive catalog.','ARCHIVE CLIPS'],
@@ -359,6 +359,8 @@
     };
     heading(...(titles[view] || titles.home));
     $('sidebar').classList.remove('open');
+    document.body.classList.remove('menu-open');
+    $('menuToggle').setAttribute('aria-expanded','false');
     if (view === 'shorts') { showShorts(); return; }
     loadFeed({reset:true});
   }
@@ -373,9 +375,11 @@
     $('theater').classList.add('hidden');
     $('shortsView').classList.add('hidden');
     $('contentView').classList.remove('hidden');
-    document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'home'));
+    document.querySelectorAll('.nav-item,.mobile-nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'home'));
     heading('Search results', 'Matches from the Internet Archive catalogue for “' + value + '”.', 'INTERNET ARCHIVE');
     $('sidebar').classList.remove('open');
+    document.body.classList.remove('menu-open');
+    $('menuToggle').setAttribute('aria-expanded','false');
     await loadFeed({reset:true});
   }
   async function showShorts() {
@@ -448,6 +452,9 @@
       heading(topic.dataset.category, 'Videos and films from the Archive related to ' + topic.dataset.category.toLowerCase() + '.', 'BROWSE ARCHIVE TOPICS');
       document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'home'));
       $('sidebar').classList.remove('open');
+      document.body.classList.remove('menu-open');
+      $('menuToggle').setAttribute('aria-expanded','false');
+      document.querySelectorAll('.mobile-nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'home'));
       loadFeed({reset:true});
       return;
     }
@@ -477,7 +484,16 @@
     $('themeIcon').textContent = '☀';
     $('themeLabel').textContent = 'Light appearance';
   }
-  $('menuToggle').addEventListener('click', () => $('sidebar').classList.toggle('open'));
+  $('menuToggle').addEventListener('click', () => {
+    const open = $('sidebar').classList.toggle('open');
+    document.body.classList.toggle('menu-open', open);
+    $('menuToggle').setAttribute('aria-expanded', String(open));
+  });
+  $('sidebarBackdrop').addEventListener('click', () => {
+    $('sidebar').classList.remove('open');
+    document.body.classList.remove('menu-open');
+    $('menuToggle').setAttribute('aria-expanded','false');
+  });
   $('backButton').addEventListener('click', goBack);
   $('shortsBack').addEventListener('click', () => changeView('home'));
   $('saveCurrent').addEventListener('click', () => state.current && toggleSave(state.current.id));
@@ -498,7 +514,11 @@
     if (event.key === '/' && !typing) { event.preventDefault(); $('searchInput').focus(); }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); $('searchInput').focus(); $('searchInput').select(); }
     if (event.key === 'Escape') {
-      if ($('sidebar').classList.contains('open')) $('sidebar').classList.remove('open');
+      if ($('sidebar').classList.contains('open')) {
+        $('sidebar').classList.remove('open');
+        document.body.classList.remove('menu-open');
+        $('menuToggle').setAttribute('aria-expanded','false');
+      }
       else if (!$('theater').classList.contains('hidden')) goBack();
     }
     if (!typing && !$('shortsView').classList.contains('hidden')) {
