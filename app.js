@@ -387,9 +387,6 @@
       history:['History','Items you have opened on this device.','YOUR LIBRARY']
     };
     heading(...(titles[view] || titles.home));
-    $('sidebar').classList.remove('open');
-    document.body.classList.remove('menu-open');
-    $('menuToggle').setAttribute('aria-expanded','false');
     loadFeed({reset:true});
   }
   async function search(query) {
@@ -404,9 +401,6 @@
     $('contentView').classList.remove('hidden');
     document.querySelectorAll('.nav-item,.mobile-nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'home'));
     heading('Search results', 'Matches from the Internet Archive catalogue for “' + value + '”.', 'INTERNET ARCHIVE');
-    $('sidebar').classList.remove('open');
-    document.body.classList.remove('menu-open');
-    $('menuToggle').setAttribute('aria-expanded','false');
     await loadFeed({reset:true});
   }
   function goBack() {
@@ -419,24 +413,6 @@
   document.addEventListener('click', event => {
     const nav = event.target.closest('[data-view]');
     if (nav) { event.preventDefault(); changeView(nav.dataset.view); return; }
-    const topic = event.target.closest('[data-category]');
-    if (topic) {
-      state.requestId++;
-      state.loading = false;
-      state.view = 'home';
-      state.category = topic.dataset.category;
-      state.query = '';
-      $('theater').classList.add('hidden');
-        $('contentView').classList.remove('hidden');
-      heading(topic.dataset.category, 'Videos and films from the Archive related to ' + topic.dataset.category.toLowerCase() + '.', 'BROWSE ARCHIVE TOPICS');
-      document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'home'));
-      $('sidebar').classList.remove('open');
-      document.body.classList.remove('menu-open');
-      $('menuToggle').setAttribute('aria-expanded','false');
-      document.querySelectorAll('.mobile-nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'home'));
-      loadFeed({reset:true});
-      return;
-    }
     const save = event.target.closest('[data-save-id]');
     if (save) { event.stopPropagation(); toggleSave(save.dataset.saveId); return; }
     const card = event.target.closest('[data-video-id]');
@@ -451,28 +427,19 @@
     await loadFeed({reset:false});
   });
   $('refreshButton').addEventListener('click', () => loadFeed({reset:true}));
+  function syncThemeControl() {
+    const dark = document.body.classList.contains('dark');
+    $('themeIcon').textContent = dark ? '☀' : '☾';
+    $('themeToggle').title = dark ? 'Switch to light appearance' : 'Switch to dark appearance';
+    $('themeToggle').setAttribute('aria-label', $('themeToggle').title);
+  }
   $('themeToggle').addEventListener('click', () => {
     document.body.classList.toggle('dark');
-    const dark = document.body.classList.contains('dark');
-    localStorage.setItem('quietfeed:theme', dark ? 'dark' : 'light');
-    $('themeIcon').textContent = dark ? '☀' : '☾';
-    $('themeLabel').textContent = dark ? 'Light appearance' : 'Dark appearance';
+    localStorage.setItem('quietfeed:theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+    syncThemeControl();
   });
-  if (readStore('quietfeed:theme','light') === 'dark') {
-    document.body.classList.add('dark');
-    $('themeIcon').textContent = '☀';
-    $('themeLabel').textContent = 'Light appearance';
-  }
-  $('menuToggle').addEventListener('click', () => {
-    const open = $('sidebar').classList.toggle('open');
-    document.body.classList.toggle('menu-open', open);
-    $('menuToggle').setAttribute('aria-expanded', String(open));
-  });
-  $('sidebarBackdrop').addEventListener('click', () => {
-    $('sidebar').classList.remove('open');
-    document.body.classList.remove('menu-open');
-    $('menuToggle').setAttribute('aria-expanded','false');
-  });
+  if (readStore('quietfeed:theme','light') === 'dark') document.body.classList.add('dark');
+  syncThemeControl();
   $('backButton').addEventListener('click', goBack);
   $('saveCurrent').addEventListener('click', () => state.current && toggleSave(state.current.id));
   $('sortSelect').addEventListener('change', () => {
@@ -488,12 +455,7 @@
     if (event.key === '/' && !typing) { event.preventDefault(); $('searchInput').focus(); }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); $('searchInput').focus(); $('searchInput').select(); }
     if (event.key === 'Escape') {
-      if ($('sidebar').classList.contains('open')) {
-        $('sidebar').classList.remove('open');
-        document.body.classList.remove('menu-open');
-        $('menuToggle').setAttribute('aria-expanded','false');
-      }
-      else if (!$('theater').classList.contains('hidden')) goBack();
+      if (!$('theater').classList.contains('hidden')) goBack();
     }
     if (!typing && (event.key === 'Enter' || event.key === ' ') && event.target.closest('.video-card') && !event.target.closest('button')) {
       event.preventDefault();
