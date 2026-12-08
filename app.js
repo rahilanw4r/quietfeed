@@ -3,7 +3,7 @@
 
   const SEARCH_API = 'https://archive.org/advancedsearch.php';
   const META_API = 'https://archive.org/metadata/';
-  const PAGE_SIZE = 12;
+  const PAGE_SIZE = 24;
   const $ = id => document.getElementById(id);
   const state = {
     view: 'home', query: '', category: '', page: 1,
@@ -52,21 +52,17 @@
   function queryForSearch() {
     const term = [state.query, state.category].filter(Boolean).join(' ').trim();
     if (!term) return 'mediatype:movies';
-    // Match the full phrase and, separately, records containing every search
-    // word in the same metadata field. This avoids brittle exact-phrase-only search.
     const clean = term.normalize('NFKC')
       .replace(/[^\p{L}\p{N}\s]/gu, ' ')
       .replace(/\s+/g, ' ').trim().slice(0, 120);
     if (!clean) return 'mediatype:movies';
-    const phrase = '"' + clean + '"';
     const tokens = clean.split(/\s+/).filter(Boolean).slice(0, 8);
-    const fields = ['title','creator','subject','description'];
-    const clauses = [];
-    fields.forEach(field => {
-      clauses.push(field + ':' + phrase);
-      if (tokens.length > 1) {
-        clauses.push(field + ':(' + tokens.map(token => '"' + token + '"').join(' AND ') + ')');
-      }
+    const phrase = '"' + clean + '"';
+    // Search the fields people actually use to identify a film. Include
+    // individual terms as fallback, but let Archive relevance rank matches.
+    const clauses = ['title','subject','creator','description'].map(field => {
+      const terms = [phrase, ...tokens].map(token => field + ':' + token);
+      return '(' + terms.join(' OR ') + ')';
     });
     return 'mediatype:movies AND (' + clauses.join(' OR ') + ')';
   }
@@ -111,16 +107,22 @@
   }
   async function resolveItem(item) {
     try {
-      const response = await fetch(META_API + encodeURIComponent(item.identifier), {signal:AbortSignal.timeout(14000)});
+      const response = await fetch(META_API + encodeURIComponent(item.identifier), {signal:AbortSignal.timeout(10000)});
       if (!response.ok) return null;
       const record = await response.json();
-      if (!record.metadata || !Array.isArray(record.files)) return null;
-      const file = playableFiles(record.files)[0];
-      if (!file) return null;
+      if (!record.metadata) return null;
+      const files = Array.isArray(record.files) ? record.files : [];
+      const directFile = playableFiles(files)[0] || null;
+      // Internet Archive movie items can contain formats browsers cannot play
+      // natively. Keep the catalogue record and use Archive's own embedded player.
+      const archiveVideoFile = files.find(candidate =>
+        !candidate.private && /\.(mp4|m4v|webm|ogv|ogg|avi|mkv|mov|mpeg|mpg|m2v|flv|wmv|ts|m2ts|3gp)$/i.test(String(candidate.name || '')) &&
+        !/(sample|spectrogram|thumbnail|_thumb|_small)/i.test(String(candidate.name || ''))
+      );
+      if (!directFile && !archiveVideoFile && String(record.metadata.mediatype || '').toLowerCase() !== 'movies') return null;
+      const file = directFile || archiveVideoFile;
       const meta = record.metadata;
-      // Prefer the item's best available poster/thumbnail file over the
-      // generic services/img endpoint, which can be too small when enlarged.
-      const imageFiles = (record.files || []).filter(candidate => {
+      const imageFiles = files.filter(candidate => {
         const name = String(candidate.name || '').toLowerCase();
         return !candidate.private &&
           /\.(jpe?g|png|webp)$/i.test(name) &&
@@ -144,19 +146,18 @@
       );
       const fallbackThumbnail = 'https://archive.org/services/img/' + encodeURIComponent(item.identifier);
       const bestThumbnail = imageFiles[0];
-      const thumbnail = bestThumbnail
-        ? fileURL(item.identifier, bestThumbnail.name)
-        : fallbackThumbnail;
+      const thumbnail = bestThumbnail ? fileURL(item.identifier, bestThumbnail.name) : fallbackThumbnail;
       const creator = meta.creator || meta.contributor || 'Unknown creator';
       const asList = value => (Array.isArray(value) ? value : value ? [value] : []).map(v => String(v).trim()).filter(Boolean);
+      const directPlayback = Boolean(directFile);
       return {
         id:'ia:' + item.identifier, source:'Internet Archive',
         identifier:item.identifier, title:item.title || meta.title || item.identifier,
         creator:Array.isArray(creator) ? creator.join(', ') : creator,
-        duration:parseDuration(file.length || meta.runtime || 0),
+        duration:parseDuration((file && file.length) || meta.runtime || 0),
         views:Number(item.downloads || 0),
         thumbnail, thumbnailFallback:bestThumbnail ? fallbackThumbnail : '',
-        stream:fileURL(item.identifier, file.name),
+        stream:directPlayback ? fileURL(item.identifier, directFile.name) : '',
         original:'https://archive.org/details/' + encodeURIComponent(item.identifier),
         description:String(item.description || meta.description || '').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,1800),
         published:item.year || meta.year || meta.date || '',
@@ -166,8 +167,8 @@
         mediatype:asList(meta.mediatype),
         language:asList(meta.language).slice(0,5),
         date:meta.date || meta.year || '',
-        format:file.format || file.name.split('.').pop().toUpperCase(),
-        fileSize:Number(file.size || 0),
+        format:directPlayback ? (directFile.format || directFile.name.split('.').pop().toUpperCase()) : 'Archive player',
+        fileSize:Number((file && file.size) || 0),
         isLive:false
       };
     } catch { return null; }
@@ -175,16 +176,17 @@
   async function fetchArchivePage(page) {
     const params = new URLSearchParams();
     params.set('q', queryForSearch());
-    ['identifier','title','creator','year','downloads','description','subject','publicdate'].forEach(field => params.append('fl[]', field));
+    ['identifier','title','creator','year','downloads','description','subject','publicdate','mediatype','format'].forEach(field => params.append('fl[]', field));
     params.set('rows', String(PAGE_SIZE));
     params.set('page', String(page));
     params.set('output','json');
-    params.append('sort[]', 'publicdate desc');
+    // No explicit public-date sort: Advanced Search's default relevance ranking
+    // is more appropriate for a user's search than newest-upload-first ordering.
     const response = await fetch(SEARCH_API + '?' + params.toString(), {signal:AbortSignal.timeout(18000)});
     if (!response.ok) throw new Error('Internet Archive search returned ' + response.status);
     const data = await response.json();
     const docs = data.response?.docs || [];
-    const videos = await withLimit(docs, 8, resolveItem);
+    const videos = await withLimit(docs, 12, resolveItem);
     return {videos, total:Number(data.response?.numFound || 0), rawCount:docs.length};
   }
   function showSkeletons() {
@@ -239,7 +241,7 @@
       let total = 0;
       // Some Archive search pages contain metadata records with no browser-playable
       // file. Keep advancing until we find a useful batch or reach the catalogue end.
-      while (state.hasMore && additions.length < PAGE_SIZE && scannedPages < (reset ? 2 : 4)) {
+      while (state.hasMore && additions.length < PAGE_SIZE && scannedPages < 1) {
         const page = state.page;
         const result = await fetchArchivePage(page);
         if (requestId !== state.requestId) return;
@@ -257,7 +259,7 @@
       if (!state.results.length) {
         $('emptyTitle').textContent = 'No videos found';
         $('emptyText').textContent = total
-          ? 'These Archive records do not include a video file this browser can play. Try another search.'
+          ? 'These Archive records could not be opened as videos. Try another search.'
           : 'No Internet Archive movie records matched this search. Try a broader title or topic.';
       }
     } catch (error) {
@@ -329,6 +331,7 @@
   function mountPlayer(video, container) {
     container.innerHTML = '';
     container.classList.remove('vertical');
+    if (!video.stream) { playbackFallback(container, video); return; }
     const player = document.createElement('video');
     player.controls = true;
     player.autoplay = true;
