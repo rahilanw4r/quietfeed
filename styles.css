@@ -46,15 +46,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[t
 .page-heading{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:25px;gap:20px}
 .page-heading h1,.page-heading p{margin:0;color:var(--muted);font-size:13px;line-height:1.6;max-width:640px}
 .heading-actions{display:flex;gap:8px}
-.filter-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:19px;gap:14px;min-height:18px}
 .chip-group{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .sort-label{font-size:11px;color:var(--muted);margin-right:2px}
 .filter-chip{background:var(--surface-2);border:1px solid transparent;border-radius:8px;padding:8px 13px;font-size:11px;color:var(--text);white-space:nowrap;transition:background .16s,color .16s}
 .filter-chip.selected,.filter-chip:hover{background:var(--text);color:var(--surface)}
-.sort-select{appearance:none;padding-right:29px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2368717d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;cursor:pointer}
-.result-count{font-size:11px;color:var(--muted);white-space:nowrap}
-.sort-control{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:11px;white-space:nowrap}
-.sort-select{min-height:34px;border:1px solid var(--line);border-radius:8px;background-color:var(--surface);color:var(--text);padding:6px 30px 6px 10px;font-size:11px}
 .video-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:22px;row-gap:34px}
 .video-card{min-width:0;cursor:pointer;animation:card-in .24s ease both}
 @keyframes card-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
@@ -147,8 +142,7 @@ body.dark .player-frame,body.dark @media(min-width:1500px){.video-grid{grid-temp
   .page-heading{margin-bottom:15px}
   .page-heading h1{font-size:27px}
   .page-heading p{display:none}
-  .filter-row{overflow:hidden}
-  .watch-layout{display:block}
+    .watch-layout{display:block}
   .up-next{position:static;margin-top:20px}
   .watch-info h1{font-size:22px}
   .theater{padding:18px 18px 90px}
@@ -168,8 +162,7 @@ body.dark .player-frame,body.dark @media(min-width:1500px){.video-grid{grid-temp
   .page-heading h1{font-size:29px;letter-spacing:-1px}
   .page-heading p{font-size:11px;max-width:100%}
   .eyebrow{font-size:9px}
-  .filter-row{margin-bottom:15px}
-  .video-grid{grid-template-columns:minmax(0,1fr);gap:25px}
+    .video-grid{grid-template-columns:minmax(0,1fr);gap:25px}
   .thumbnail-wrap{border-radius:11px}
   .card-details{padding-top:9px;gap:10px}
   .source-avatar{width:32px;height:32px}
