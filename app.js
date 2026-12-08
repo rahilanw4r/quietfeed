@@ -142,7 +142,7 @@
     params.set('rows', String(PAGE_SIZE));
     params.set('page', String(page));
     params.set('output','json');
-    params.append('sort[]', state.query || state.category ? 'downloads desc' : 'downloads desc');
+    if (!state.query && !state.category) params.append('sort[]', 'downloads desc');
     const response = await fetch(SEARCH_API + '?' + params.toString(), {signal:AbortSignal.timeout(18000)});
     if (!response.ok) throw new Error('Internet Archive search returned ' + response.status);
     const data = await response.json();
