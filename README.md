@@ -1,6 +1,6 @@
 # QuietFeed
 
-QuietFeed is a minimal, account-free video discovery and watching website. It discovers public videos automatically; it is not a link-pasting application.
+QuietFeed is an account-free video discovery and watching website powered exclusively by the Internet Archive. Search the Archive's public movie catalog, browse topics, and watch playable files directly in the site.
 
 ## Run locally
 
@@ -12,40 +12,46 @@ No build step, package manager, API key, or account is required.
 
 Open http://localhost:8080. You can also serve the repository with any static web host.
 
-## Public sources
+## How discovery and playback work
 
-- **YouTube (Invidious community instances)** — anonymous best-effort trending and keyword search, short-duration discovery, and YouTube's privacy-enhanced embed player. This relies on independently operated public instances; availability, CORS, indexing, and rate limits vary. It is not an official YouTube API integration.
-- **PeerTube / SepiaSearch** — public federated video discovery, search, trending-sorted results, short-duration filtering, and live-video filtering. Playback uses the originating PeerTube instance's public embed player.
-- **Internet Archive** — public movie metadata search followed by an item metadata lookup. QuietFeed only adds items for which it finds an MP4 file and uses the Archive's public download URL for HTML5 playback.
+1. QuietFeed searches the Internet Archive Advanced Search API, restricted to `mediatype:movies`.
+2. It requests each candidate item's public metadata and checks the available file list.
+3. It only displays an item after finding a browser-playable MP4, WebM, or Ogg video file.
+4. The watch page streams that file from the Archive's public `/download/{identifier}/{filename}` endpoint using the browser's native HTML5 video player.
+5. Thumbnails use the Archive's public item image service; the original item page remains available as a fallback.
 
-No account is required. Saved videos, watch history, and the theme preference are stored in the current browser's local storage. They are not synchronized between devices.
+Search supports item titles, descriptions, and subjects. Browse topics use the same Archive metadata index. The home feed defaults to most-downloaded items; sorting also supports recently added, release date, and title. Pagination fetches more catalog records as needed.
 
-## Platform coverage and honest limitations
+The app reads public metadata only. It does not scrape third-party platforms, proxy media, rehost videos, or require an Internet Archive account.
 
-QuietFeed separates feed discovery from embedding. A platform can allow an individual public post to be embedded without exposing a searchable public feed.
+## Features
 
-- **YouTube:** anonymous discovery currently uses community-operated Invidious instances as a best-effort provider. The official YouTube Data API is the more stable integration path, but requires a developer API key and has quota limits.
-- **Twitch:** public live-stream discovery through the official Helix API requires an app or user access token. A static anonymous site cannot safely mint an app token because that requires a client secret.
-- **X:** recent post search requires X developer credentials. It is not an anonymous public video-search API.
-- **Instagram and Facebook:** public post/video embedding is possible through Meta's oEmbed APIs, but oEmbed resolves a known public URL; it does not discover a global searchable video feed.
-- **TikTok:** public video embeds resolve known videos; there is no unrestricted anonymous global discovery API suitable for this static site.
-- **Kick:** no stable, documented anonymous global discovery API is integrated. Unofficial endpoints are deliberately not treated as a dependable provider.
+- Automatic Internet Archive video discovery on page load.
+- Search by title, creator-related metadata, description, and subject.
+- Topic browsing, sorting, and pagination.
+- Native in-page video playback for supported files.
+- Up next recommendations from the current result set.
+- Browser-local saved videos and watch history.
+- Light and dark appearance.
+- Responsive desktop and mobile layout.
+- No login, account system, analytics, or QuietFeed backend.
 
-QuietFeed currently provides automatic feeds from YouTube (best-effort community index), PeerTube, and Internet Archive. It does not label the other services as active feeds until a supported discovery integration exists.
+## Important limitations
 
-PeerTube is federated: results depend on the SepiaSearch index and the availability, embed policy, and media configuration of each originating instance. Some instances can become unavailable or refuse embedding. When the embed fails, the watch view offers the original source link. Internet Archive availability and MP4 derivatives also depend on each item's metadata and files.
-
-Shorts are selected from PeerTube videos with a duration of 90 seconds or less. The source API does not provide a reliable, universal portrait-orientation flag, so the feed cannot guarantee every result was originally filmed vertically. The 9:16 theater option changes the viewing frame; it does not transcode the source video.
-
-View counts are shown only when the source supplies them. Internet Archive exposes download counts, which are labelled as downloads rather than views.
+- **The catalog is not equivalent to YouTube.** The Internet Archive is a preservation library, not a modern creator-first social video network. Search quality, upload recency, metadata completeness, and available genres vary significantly.
+- **Only playable items appear.** An Archive record may contain a video in an unsupported format, a restricted file, or no direct browser-playable derivative. QuietFeed skips records for which it cannot identify a supported file.
+- **Playback depends on the Archive.** Files are streamed directly from Internet Archive servers. Network congestion, item restrictions, deleted files, browser codec support, and Archive service availability can affect playback.
+- **Download counts are not views.** QuietFeed labels the Archive's download metric as downloads.
+- **Short clips are best-effort.** The Shorts/Short videos section filters catalog entries to clips of 90 seconds or less. The Archive does not provide a reliable universal vertical-video feed, so this is not a TikTok-style recommendation system.
+- **No live streams.** Internet Archive catalog videos are not a live-stream source, so the former Live section and other-platform feeds have been removed.
 
 ## Privacy
 
 - No registration or sign-in.
 - No QuietFeed account system or analytics.
-- Saved and history data remain in browser local storage.
-- Search requests go directly from the browser to PeerTube's SepiaSearch index, public Invidious instances, and Internet Archive.
-- External video embeds and media hosts may receive normal connection metadata from your browser.
+- Saved videos, watch history, and theme preference stay in this browser's local storage.
+- Search and metadata requests go directly from the browser to Internet Archive.
+- The Archive receives normal connection metadata when you search or stream its content.
 
 ## Deployment
 
@@ -53,9 +59,15 @@ The repository includes a GitHub Pages workflow. Enable GitHub Pages in reposito
 
 ## Keyboard shortcuts
 
-- / — focus search
-- ↑ / ↓ or ← / → — previous/next short
-- Esc — return from the theater view
+- `/` — focus search
+- `↑` / `↓` or `←` / `→` — previous/next short clip
+- `Esc` — return from the theater view
+
+## References
+
+- [Internet Archive Advanced Search](https://archive.org/advancedsearch.php)
+- [Internet Archive Metadata API](https://archive.org/developers/md-read.html)
+- [Internet Archive file and item documentation](https://internetarchive.readthedocs.io/en/stable/metadata.html)
 
 ## License
 
