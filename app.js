@@ -221,10 +221,25 @@
     source.src = video.stream;
     source.type = /\.webm$/i.test(video.stream) ? 'video/webm' : /\.ogv$/i.test(video.stream) ? 'video/ogg' : 'video/mp4';
     player.appendChild(source);
-    player.onerror = () => {
-      container.innerHTML = '<div class="player-placeholder">This file could not be played in your browser.<br><br><a href="' + esc(video.original) + '" target="_blank" rel="noopener noreferrer" style="color:white;text-decoration:underline">Open on Internet Archive ↗</a></div>';
-    };
+    player.onerror = () => playbackFallback(container, video);
     container.appendChild(player);
+  }
+  function playbackFallback(container, video) {
+    container.innerHTML = '';
+    const frame = document.createElement('iframe');
+    frame.src = 'https://archive.org/embed/' + encodeURIComponent(video.identifier);
+    frame.title = video.title + ' — Internet Archive player';
+    frame.allow = 'autoplay; fullscreen; picture-in-picture';
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    container.appendChild(frame);
+    const link = document.createElement('a');
+    link.href = video.original;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'Open item on Internet Archive ↗';
+    link.className = 'archive-fallback-link';
+    container.appendChild(link);
   }
   function openWatch(video) {
     state.current = video;
