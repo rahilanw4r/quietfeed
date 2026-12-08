@@ -8,6 +8,7 @@
   <title>QuietFeed — Watch without the noise</title>
   <link rel="preconnect" href="https://sepiasearch.org" />
   <link rel="preconnect" href="https://archive.org" />
+  <link rel="preconnect" href="https://api.invidious.io" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -64,6 +65,7 @@
         <div class="filter-row" id="filterRow">
           <div class="chip-group" id="sourceFilters">
             <button class="filter-chip selected" data-source="all">All sources</button>
+            <button class="filter-chip" data-source="YouTube">YouTube</button>
             <button class="filter-chip" data-source="PeerTube">PeerTube</button>
             <button class="filter-chip" data-source="Internet Archive">Internet Archive</button>
           </div>
@@ -93,6 +95,7 @@
     </main>
   </div>
   <div class="toast" id="toast" role="status"></div>
+  <script src="./providers/youtube.js" defer></script>
   <script src="./app.js" defer></script>
 </body>
 </html>
