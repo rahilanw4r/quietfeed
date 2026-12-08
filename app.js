@@ -54,7 +54,7 @@
     const term = [state.query, state.category].filter(Boolean).join(' ').trim();
     if (term) {
       const phrase = term.replace(/["\\{}\[\]^~*?:()]/g, ' ').replace(/\s+/g, ' ').trim();
-      if (phrase) parts.push('AND (title:"' + phrase + '" OR description:"' + phrase + '" OR subject:"' + phrase + '")');
+      if (phrase) parts.push('AND (title:"' + phrase + '" OR description:"' + phrase + '" OR subject:"' + phrase + '" OR creator:"' + phrase + '")');
     }
     return parts.join(' ');
   }
