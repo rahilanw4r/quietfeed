@@ -168,7 +168,7 @@
         date:meta.date || meta.year || '',
         format:file.format || file.name.split('.').pop().toUpperCase(),
         fileSize:Number(file.size || 0),
-        isLive:false, short:false
+        isLive:false
       };
     } catch { return null; }
   }
