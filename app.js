@@ -116,6 +116,35 @@
       const file = playableFiles(record.files)[0];
       if (!file) return null;
       const meta = record.metadata;
+      // Prefer the item's best available poster/thumbnail file over the
+      // generic services/img endpoint, which can be too small when enlarged.
+      const imageFiles = (record.files || []).filter(candidate => {
+        const name = String(candidate.name || '').toLowerCase();
+        return !candidate.private &&
+          /\.(jpe?g|png|webp)$/i.test(name) &&
+          !/(spectrogram|waveform|\.thumbs\/|sample|icon|logo)/i.test(name) &&
+          /(?:__ia_thumb|_itemimage|_thumb|thumbnail|poster|cover)/i.test(name);
+      });
+      const thumbnailRank = candidate => {
+        const name = String(candidate.name || '').toLowerCase();
+        if (/_itemimage\.(jpe?g|png|webp)$/.test(name)) return 0;
+        if (/(?:^|\/)poster\.(jpe?g|png|webp)$/.test(name)) return 1;
+        if (/(?:^|\/)cover\.(jpe?g|png|webp)$/.test(name)) return 2;
+        if (/_thumb\.(jpe?g|png|webp)$/.test(name) && name !== '__ia_thumb.jpg') return 3;
+        if (name === '__ia_thumb.jpg') return 4;
+        if (/thumbnail\.(jpe?g|png|webp)$/.test(name)) return 5;
+        return 6;
+      };
+      imageFiles.sort((a,b) =>
+        thumbnailRank(a) - thumbnailRank(b) ||
+        (Number(b.width || 0) * Number(b.height || 0)) - (Number(a.width || 0) * Number(a.height || 0)) ||
+        Number(b.size || 0) - Number(a.size || 0)
+      );
+      const fallbackThumbnail = 'https://archive.org/services/img/' + encodeURIComponent(item.identifier);
+      const bestThumbnail = imageFiles[0];
+      const thumbnail = bestThumbnail
+        ? fileURL(item.identifier, bestThumbnail.name)
+        : fallbackThumbnail;
       const creator = meta.creator || meta.contributor || 'Unknown creator';
       const asList = value => (Array.isArray(value) ? value : value ? [value] : []).map(v => String(v).trim()).filter(Boolean);
       return {
@@ -124,7 +153,7 @@
         creator:Array.isArray(creator) ? creator.join(', ') : creator,
         duration:parseDuration(file.length || meta.runtime || 0),
         views:Number(item.downloads || 0),
-        thumbnail:'https://archive.org/services/img/' + encodeURIComponent(item.identifier),
+        thumbnail, thumbnailFallback:bestThumbnail ? fallbackThumbnail : '',
         stream:fileURL(item.identifier, file.name),
         original:'https://archive.org/details/' + encodeURIComponent(item.identifier),
         description:String(item.description || meta.description || '').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,1800),
@@ -169,7 +198,7 @@
   function renderCard(video) {
     const stats = video.views ? compact(video.views) + ' downloads' : 'Internet Archive';
     return '<article class="video-card" data-video-id="' + esc(video.id) + '" tabindex="0" role="button" aria-label="Watch ' + esc(video.title) + '">' +
-      '<div class="thumbnail-wrap"><img loading="lazy" src="' + esc(video.thumbnail) + '" alt="" onerror="this.remove()">' +
+      '<div class="thumbnail-wrap"><img loading="lazy" decoding="async" src="' + esc(video.thumbnail) + '"' + (video.thumbnailFallback ? ' data-fallback="' + esc(video.thumbnailFallback) + '"' : '') + ' alt="" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback}else{this.remove()}">' +
       (video.duration ? '<span class="duration">' + duration(video.duration) + '</span>' : '') + '</div>' +
       '<div class="card-details"><div class="source-avatar">IA</div><div class="card-copy"><p class="card-title">' + esc(video.title) + '</p><div class="card-creator">' + esc(video.creator) + '</div><div class="card-stats">' + stats + (video.published ? ' · ' + esc(video.published) : '') + '</div></div>' +
       '<button class="card-menu" data-save-id="' + esc(video.id) + '" aria-label="Save video" title="Save video">' + (saved.has(video.id) ? '♥' : '♡') + '</button></div></article>';
@@ -231,7 +260,7 @@
       if (request !== state.relatedRequest || state.current?.id !== current.id) return;
       state.related = items;
       $('upNextCount').textContent = items.length ? items.length + ' items' : '';
-      $('upNextList').innerHTML = items.map(v => '<div class="next-item" data-next-id="' + esc(v.id) + '"><div class="next-thumb"><img loading="lazy" src="' + esc(v.thumbnail) + '" alt=""></div><div class="next-copy"><div class="next-title">' + esc(v.title) + '</div><div class="next-sub">' + esc(v.creator) + '</div><div class="next-reason">' + esc(v.relatedReason) + '</div></div></div>').join('') || '<div class="related-status">No close catalogue matches were found for this item.</div>';
+      $('upNextList').innerHTML = items.map(v => '<div class="next-item" data-next-id="' + esc(v.id) + '"><div class="next-thumb"><img loading="lazy" decoding="async" src="' + esc(v.thumbnail) + '"' + (v.thumbnailFallback ? ' data-fallback="' + esc(v.thumbnailFallback) + '"' : '') + ' alt="" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback}else{this.remove()}"></div><div class="next-copy"><div class="next-title">' + esc(v.title) + '</div><div class="next-sub">' + esc(v.creator) + '</div><div class="next-reason">' + esc(v.relatedReason) + '</div></div></div>').join('') || '<div class="related-status">No close catalogue matches were found for this item.</div>';
     }).catch(() => {
       if (request === state.relatedRequest) $('upNextList').innerHTML = '<div class="related-status">Related items could not be loaded right now.</div>';
     });
