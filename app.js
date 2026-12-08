@@ -49,22 +49,27 @@
     const n = Number(value || 0);
     return n >= 1e6 ? (n/1e6).toFixed(1).replace(/\.0$/,'') + 'M' : n >= 1e3 ? (n/1e3).toFixed(1).replace(/\.0$/,'') + 'K' : n ? n.toLocaleString() : '';
   }
-  function queryForSearch() {
-    const term = [state.query, state.category].filter(Boolean).join(' ').trim();
-    if (!term) return 'mediatype:movies';
-    const clean = term.normalize('NFKC')
-      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-      .replace(/\s+/g, ' ').trim().slice(0, 120);
-    if (!clean) return 'mediatype:movies';
-    const tokens = clean.split(/\s+/).filter(Boolean).slice(0, 8);
-    const phrase = '"' + clean + '"';
-    // Search the fields people actually use to identify a film. Include
-    // individual terms as fallback, but let Archive relevance rank matches.
-    const clauses = ['title','subject','creator','description'].map(field => {
-      const terms = [phrase, ...tokens].map(token => field + ':' + token);
-      return '(' + terms.join(' OR ') + ')';
-    });
-    return 'mediatype:movies AND (' + clauses.join(' OR ') + ')';
+  function searchQueries() {
+    const clean = [state.query, state.category].filter(Boolean).join(' ')
+      .normalize('NFKC').replace(/[^\\p{L}\\p{N}\\s]/gu, ' ')
+      .replace(/\\s+/g, ' ').trim().slice(0, 120);
+    if (!clean) return ['mediatype:movies'];
+    const tokens = clean.split(/\\s+/).filter(Boolean).slice(0, 8);
+    const phrase = '"' + clean.replace(/"/g, '') + '"';
+    const exactTitle = 'title:' + phrase;
+    const titleTerms = tokens.map(token => 'title:' + token).join(' AND ');
+    const broadFields = ['title','creator','subject','description','identifier'].map(field =>
+      '(' + [phrase, ...tokens].map(token => field + ':' + token).join(' OR ') + ')'
+    );
+    // Search in stages: exact title across the Archive first, then movie-title
+    // matches, then broader metadata. This catches records whose mediatype or
+    // descriptive fields are inconsistently indexed.
+    return [
+      exactTitle,
+      '(' + exactTitle + ' OR title:(' + tokens.join(' AND ') + ')) AND mediatype:movies',
+      'mediatype:movies AND (' + broadFields.join(' OR ') + ')',
+      titleTerms
+    ];
   }
   function playableFiles(files) {
     return (files || []).filter(file => {
@@ -118,6 +123,7 @@
       views:Number(item.downloads || 0),
       thumbnail:'https://archive.org/services/img/' + encodeURIComponent(identifier),
       thumbnailFallback:'',
+      accessRestricted:Boolean(item.accessRestricted),
       stream:'',
       original:'https://archive.org/details/' + encodeURIComponent(identifier),
       description:String(item.description || '').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,1800),
@@ -136,10 +142,12 @@
   async function resolveItem(item) {
     try {
       const response = await fetch(META_API + encodeURIComponent(item.identifier), {signal:AbortSignal.timeout(10000)});
-      if (!response.ok) return fallbackArchiveItem(item);
+      if (!response.ok) return fallbackArchiveItem({...item, accessRestricted:response.status === 401 || response.status === 403});
       const record = await response.json();
       if (!record.metadata) return fallbackArchiveItem(item);
       const files = Array.isArray(record.files) ? record.files : [];
+      const restrictedVideoFiles = files.some(candidate => candidate.private &&
+        /\\.(mp4|m4v|webm|ogv|ogg|avi|mkv|mov|mpeg|mpg|m2v|flv|wmv|ts|m2ts|3gp)$/i.test(String(candidate.name || '')));
       const directFile = playableFiles(files)[0] || null;
       // Internet Archive movie items can contain formats browsers cannot play
       // natively. Keep the catalogue record and use Archive's own embedded player.
@@ -185,6 +193,7 @@
         duration:parseDuration((file && file.length) || meta.runtime || 0),
         views:Number(item.downloads || 0),
         thumbnail, thumbnailFallback:bestThumbnail ? fallbackThumbnail : '',
+        accessRestricted:restrictedVideoFiles && !directFile,
         stream:directPlayback ? fileURL(item.identifier, directFile.name) : '',
         original:'https://archive.org/details/' + encodeURIComponent(item.identifier),
         description:String(item.description || meta.description || '').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,1800),
@@ -202,20 +211,54 @@
     } catch { return fallbackArchiveItem(item); }
   }
   async function fetchArchivePage(page) {
-    const params = new URLSearchParams();
-    params.set('q', queryForSearch());
-    ['identifier','title','creator','year','downloads','description','subject','publicdate','mediatype','format','date','runtime','collection'].forEach(field => params.append('fl[]', field));
-    params.set('rows', String(PAGE_SIZE));
-    params.set('page', String(page));
-    params.set('output','json');
-    // No explicit public-date sort: Advanced Search's default relevance ranking
-    // is more appropriate for a user's search than newest-upload-first ordering.
-    const response = await fetch(SEARCH_API + '?' + params.toString(), {signal:AbortSignal.timeout(18000)});
-    if (!response.ok) throw new Error('Internet Archive search returned ' + response.status);
-    const data = await response.json();
-    const docs = data.response?.docs || [];
-    const videos = await withLimit(docs, 12, resolveItem);
-    return {videos, total:Number(data.response?.numFound || 0), rawCount:docs.length};
+    const queries = searchQueries();
+    const searches = await Promise.all(queries.map(async (query, index) => {
+      const params = new URLSearchParams();
+      params.set('q', query);
+      ['identifier','title','creator','year','downloads','description','subject','publicdate','mediatype','format','date','runtime','collection'].forEach(field => params.append('fl[]', field));
+      params.set('rows', String(PAGE_SIZE));
+      params.set('page', String(page));
+      params.set('output','json');
+      const response = await fetch(SEARCH_API + '?' + params.toString(), {signal:AbortSignal.timeout(18000)});
+      if (!response.ok) throw new Error('Internet Archive search returned ' + response.status);
+      const data = await response.json();
+      return {index, docs:data.response?.docs || [], total:Number(data.response?.numFound || 0)};
+    }));
+    const unique = new Map();
+    searches.sort((a,b) => a.index - b.index).forEach(batch => {
+      batch.docs.forEach(doc => {
+        if (!doc.identifier) return;
+        const existing = unique.get(doc.identifier);
+        if (!existing) unique.set(doc.identifier, {...doc, _searchRank:batch.index});
+        else existing._searchRank = Math.min(existing._searchRank, batch.index);
+      });
+    });
+    const docs = [...unique.values()];
+    const videos = await withLimit(docs, 12, async doc => {
+      const video = await resolveItem(doc);
+      return video ? {...video, _searchRank:doc._searchRank} : null;
+    });
+    const normalized = cleanSearchText(state.query);
+    videos.sort((a,b) =>
+      titleMatchScore(b.title, normalized) - titleMatchScore(a.title, normalized) ||
+      a._searchRank - b._searchRank ||
+      b.views - a.views
+    );
+    return {videos, total:Math.max(0,...searches.map(batch => batch.total)), rawCount:docs.length};
+  }
+  function cleanSearchText(value) {
+    return String(value || '').normalize('NFKC').toLowerCase()
+      .replace(/[^\\p{L}\\p{N}\\s]/gu,' ').replace(/\\s+/g,' ').trim();
+  }
+  function titleMatchScore(title, query) {
+    if (!query) return 0;
+    const candidate = cleanSearchText(title);
+    if (candidate === query) return 100;
+    if (candidate.startsWith(query)) return 85;
+    if (candidate.includes(query)) return 75;
+    const words = query.split(' ').filter(Boolean);
+    const hits = words.filter(word => candidate.includes(word)).length;
+    return words.length ? Math.round(hits / words.length * 60) : 0;
   }
   function showSkeletons() {
     $('videoGrid').innerHTML = Array.from({length:9}, () => '<div class="video-card skeleton"><div class="thumbnail-wrap"></div><div class="card-details"><div class="source-avatar"></div><div class="card-copy"><div class="card-title"></div><div class="card-creator"></div></div></div></div>').join('');
@@ -230,7 +273,7 @@
     const stats = video.views ? compact(video.views) + ' downloads' : 'Internet Archive';
     return '<article class="video-card" data-video-id="' + esc(video.id) + '" tabindex="0" role="button" aria-label="Watch ' + esc(video.title) + '">' +
       '<div class="thumbnail-wrap"><img loading="lazy" decoding="async" src="' + esc(video.thumbnail) + '"' + (video.thumbnailFallback ? ' data-fallback="' + esc(video.thumbnailFallback) + '"' : '') + ' alt="" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback}else{this.remove()}">' +
-      (video.duration ? '<span class="duration">' + duration(video.duration) + '</span>' : '') + '</div>' +
+      (video.duration ? '<span class="duration">' + duration(video.duration) + '</span>' : '') + (video.accessRestricted ? '<span class="access-label">SIGN-IN REQUIRED</span>' : '') + '</div>' +
       '<div class="card-details"><div class="source-avatar">IA</div><div class="card-copy"><p class="card-title">' + esc(video.title) + '</p><div class="card-creator">' + esc(video.creator) + '</div><div class="card-stats">' + stats + (video.published ? ' · ' + esc(video.published) : '') + '</div></div>' +
       '<button class="card-menu" data-save-id="' + esc(video.id) + '" aria-label="Save video" title="Save video">' + (saved.has(video.id) ? '♥' : '♡') + '</button></div></article>';
   }
@@ -269,7 +312,7 @@
       let total = 0;
       // Some Archive search pages contain metadata records with no browser-playable
       // file. Keep advancing until we find a useful batch or reach the catalogue end.
-      while (state.hasMore && additions.length < PAGE_SIZE && scannedPages < 1) {
+      while (state.hasMore && additions.length < PAGE_SIZE && scannedPages < 2) {
         const page = state.page;
         const result = await fetchArchivePage(page);
         if (requestId !== state.requestId) return;
@@ -397,9 +440,9 @@
     $('watchTitle').textContent = video.title;
     $('watchSource').textContent = 'INTERNET ARCHIVE · ' + (video.format || 'VIDEO');
     $('watchMeta').textContent = [video.creator, video.views ? compact(video.views) + ' downloads' : '', video.duration ? duration(video.duration) : '', video.published].filter(Boolean).join(' · ');
-    $('watchDescription').textContent = video.description || 'No description supplied for this Archive item.';
+    $('watchDescription').textContent = (video.accessRestricted ? 'This item appears to contain access-restricted video files. QuietFeed cannot bypass Internet Archive sign-in or permissions. Open the original Archive item and sign in if you are authorized.\\n\\n' : '') + (video.description || 'No description supplied for this Archive item.');
     $('watchSubjects').innerHTML = (video.subjects || []).slice(0,12).map(subject => '<span class="subject-tag">' + esc(subject) + '</span>').join('');
-    $('originalLink').href = video.original;
+    $('originalLink').href = video.original;\n    $('originalLink').textContent = video.accessRestricted ? 'Sign in / view on Archive ↗' : '↗ Original source';
     $('saveCurrent').textContent = saved.has(video.id) ? '♥ Saved' : '♡ Save';
     document.querySelectorAll('.aspect-button').forEach(b => b.classList.toggle('active', b.dataset.aspect === '16:9'));
     mountPlayer(video, $('playerFrame'));
