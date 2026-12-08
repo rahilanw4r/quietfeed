@@ -6,7 +6,7 @@
   const PAGE_SIZE = 12;
   const $ = id => document.getElementById(id);
   const state = {
-    view: 'home', query: '', category: '', sort: 'publicdate desc', page: 1,
+    view: 'home', query: '', category: '', page: 1,
     results: [], current: null, related: [], relatedRequest: 0,
     loading: false, hasMore: true, requestId: 0
   };
@@ -179,7 +179,7 @@
     params.set('rows', String(PAGE_SIZE));
     params.set('page', String(page));
     params.set('output','json');
-    params.append('sort[]', state.sort);
+    params.append('sort[]', 'publicdate desc');
     const response = await fetch(SEARCH_API + '?' + params.toString(), {signal:AbortSignal.timeout(18000)});
     if (!response.ok) throw new Error('Internet Archive search returned ' + response.status);
     const data = await response.json();
@@ -207,15 +207,18 @@
   function renderGrid() {
     const list = state.results;
     $('videoGrid').innerHTML = list.map(renderCard).join('');
-    $('resultCount').textContent = list.length ? list.length + (list.length === 1 ? ' playable video' : ' playable videos') : '';
     $('emptyState').classList.toggle('hidden', list.length > 0);
     $('loadMoreWrap').classList.toggle('hidden', !state.hasMore || state.view === 'saved' || state.view === 'history');
-    $('filterRow').classList.toggle('hidden', state.view === 'saved' || state.view === 'history');
   }
   async function loadFeed({reset=true}={}) {
     if (state.loading) return;
     state.loading = true;
     const requestId = ++state.requestId;
+    const loadButton = $('loadMore');
+    if (loadButton) {
+      loadButton.disabled = true;
+      loadButton.textContent = 'Loading…';
+    }
     if (reset) {
       state.page = 1;
       state.results = [];
@@ -227,26 +230,46 @@
       state.hasMore = false;
       state.loading = false;
       renderGrid();
+      if (loadButton) { loadButton.disabled = false; loadButton.textContent = 'Load more'; }
       return;
     }
     try {
-      const result = await fetchArchivePage(state.page);
+      const additions = [];
+      let scannedPages = 0;
+      let total = 0;
+      // Some Archive search pages contain metadata records with no browser-playable
+      // file. Keep advancing until we find a useful batch or reach the catalogue end.
+      while (state.hasMore && additions.length < PAGE_SIZE && scannedPages < (reset ? 2 : 4)) {
+        const page = state.page;
+        const result = await fetchArchivePage(page);
+        if (requestId !== state.requestId) return;
+        total = result.total;
+        result.videos.forEach(video => library.set(video.id, video));
+        const known = new Set([...state.results, ...additions].map(video => video.id));
+        additions.push(...result.videos.filter(video => !known.has(video.id)));
+        state.page = page + 1;
+        state.hasMore = result.rawCount > 0 && page * PAGE_SIZE < total;
+        scannedPages++;
+        if (!result.rawCount) state.hasMore = false;
+      }
       if (requestId !== state.requestId) return;
-      result.videos.forEach(video => library.set(video.id, video));
-      state.results = reset ? result.videos : [...state.results, ...result.videos.filter(v => !state.results.some(old => old.id === v.id))];
-      state.hasMore = state.page * PAGE_SIZE < result.total && result.rawCount === PAGE_SIZE;
-      $('emptyTitle').textContent = 'No playable videos found';
-      $('emptyText').textContent = result.rawCount
-        ? 'The matching Archive items did not contain a browser-playable video file. Try another search.'
-        : 'No Internet Archive movie records matched this search. Try a broader title or topic.';
+      state.results = reset ? additions : [...state.results, ...additions];
+      if (!state.results.length) {
+        $('emptyTitle').textContent = 'No videos found';
+        $('emptyText').textContent = total
+          ? 'These Archive records do not include a video file this browser can play. Try another search.'
+          : 'No Internet Archive movie records matched this search. Try a broader title or topic.';
+      }
     } catch (error) {
       if (requestId !== state.requestId) return;
-      $('emptyTitle').textContent = 'Internet Archive is temporarily unavailable';
-      $('emptyText').textContent = 'The Archive search service did not respond. Check your connection and retry.';
-      state.hasMore = false;
+      if (reset || !state.results.length) {
+        $('emptyTitle').textContent = 'Internet Archive is temporarily unavailable';
+        $('emptyText').textContent = 'The Archive search service did not respond. Check your connection and retry.';
+      } else notify('Could not load more videos. Try again.');
     } finally {
       if (requestId === state.requestId) {
         state.loading = false;
+        if (loadButton) { loadButton.disabled = false; loadButton.textContent = 'Load more'; }
         renderGrid();
       }
     }
@@ -374,8 +397,6 @@
     state.view = view;
     state.query = '';
     state.category = '';
-    state.sort = 'publicdate desc';
-    $('sortSelect').value = state.sort;
     $('searchInput').value = '';
     $('theater').classList.add('hidden');
     $('contentView').classList.remove('hidden');
@@ -420,10 +441,9 @@
     if (next) { const video = state.related.find(v => v.id === next.dataset.nextId) || state.results.find(v => v.id === next.dataset.nextId); if (video) openWatch(video); }
   });
   $('searchForm').addEventListener('submit', event => { event.preventDefault(); search($('searchInput').value); });
-  $('loadMore').addEventListener('click', async () => {
+  $('loadMore').addEventListener('click', () => {
     if (state.loading || !state.hasMore) return;
-    state.page++;
-    await loadFeed({reset:false});
+    loadFeed({reset:false});
   });
   $('refreshButton').addEventListener('click', () => loadFeed({reset:true}));
   function syncThemeControl() {
@@ -441,12 +461,6 @@
   syncThemeControl();
   $('backButton').addEventListener('click', goBack);
   $('saveCurrent').addEventListener('click', () => state.current && toggleSave(state.current.id));
-  $('sortSelect').addEventListener('change', () => {
-    state.requestId++;
-    state.loading = false;
-    state.sort = $('sortSelect').value;
-    loadFeed({reset:true});
-  });
   $('emptyAction').addEventListener('click', () => changeView('home'));
   document.addEventListener('keydown', event => {
     const tag = document.activeElement?.tagName;
