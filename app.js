@@ -471,7 +471,8 @@
     $('watchMeta').textContent = [video.creator, video.views ? compact(video.views) + ' downloads' : '', video.duration ? duration(video.duration) : '', video.published].filter(Boolean).join(' · ');
     $('watchDescription').textContent = (video.accessRestricted ? 'This item appears to contain access-restricted video files. QuietFeed cannot bypass Internet Archive sign-in or permissions. Open the original Archive item and sign in if you are authorized.\\n\\n' : '') + (video.description || 'No description supplied for this Archive item.');
     $('watchSubjects').innerHTML = (video.subjects || []).slice(0,12).map(subject => '<span class="subject-tag">' + esc(subject) + '</span>').join('');
-    $('originalLink').href = video.original;\n    $('originalLink').textContent = video.accessRestricted ? 'Sign in / view on Archive ↗' : '↗ Original source';
+    $('originalLink').href = video.original;
+    $('originalLink').textContent = video.accessRestricted ? 'Sign in / view on Archive ↗' : '↗ Original source';
     $('saveCurrent').textContent = saved.has(video.id) ? '♥ Saved' : '♡ Save';
     document.querySelectorAll('.aspect-button').forEach(b => b.classList.toggle('active', b.dataset.aspect === '16:9'));
     mountPlayer(video, $('playerFrame'));
