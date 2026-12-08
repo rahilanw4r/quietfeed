@@ -195,7 +195,6 @@
   function heading(title, subtitle, eyebrow='INTERNET ARCHIVE VIDEO LIBRARY') {
     $('pageTitle').textContent = title;
     $('pageSubtitle').textContent = subtitle;
-    $('eyebrow').textContent = eyebrow;
   }
   function renderCard(video) {
     const stats = video.views ? compact(video.views) + ' downloads' : 'Internet Archive';
