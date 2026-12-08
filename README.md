@@ -14,6 +14,7 @@ Open http://localhost:8080. You can also serve the repository with any static we
 
 ## Public sources
 
+- **YouTube (Invidious community instances)** — anonymous best-effort trending and keyword search, short-duration discovery, and YouTube's privacy-enhanced embed player. This relies on independently operated public instances; availability, CORS, indexing, and rate limits vary. It is not an official YouTube API integration.
 - **PeerTube / SepiaSearch** — public federated video discovery, search, trending-sorted results, short-duration filtering, and live-video filtering. Playback uses the originating PeerTube instance's public embed player.
 - **Internet Archive** — public movie metadata search followed by an item metadata lookup. QuietFeed only adds items for which it finds an MP4 file and uses the Archive's public download URL for HTML5 playback.
 
@@ -21,7 +22,16 @@ No account is required. Saved videos, watch history, and the theme preference ar
 
 ## Platform coverage and honest limitations
 
-QuietFeed does not claim that every major video platform offers anonymous discovery. YouTube's official Data API supports public search and most-popular video queries, but those requests require a developer API key. TikTok and Instagram do not provide an equivalent unrestricted anonymous public discovery API. They are not represented as working feeds here.
+QuietFeed separates feed discovery from embedding. A platform can allow an individual public post to be embedded without exposing a searchable public feed.
+
+- **YouTube:** anonymous discovery currently uses community-operated Invidious instances as a best-effort provider. The official YouTube Data API is the more stable integration path, but requires a developer API key and has quota limits.
+- **Twitch:** public live-stream discovery through the official Helix API requires an app or user access token. A static anonymous site cannot safely mint an app token because that requires a client secret.
+- **X:** recent post search requires X developer credentials. It is not an anonymous public video-search API.
+- **Instagram and Facebook:** public post/video embedding is possible through Meta's oEmbed APIs, but oEmbed resolves a known public URL; it does not discover a global searchable video feed.
+- **TikTok:** public video embeds resolve known videos; there is no unrestricted anonymous global discovery API suitable for this static site.
+- **Kick:** no stable, documented anonymous global discovery API is integrated. Unofficial endpoints are deliberately not treated as a dependable provider.
+
+QuietFeed currently provides automatic feeds from YouTube (best-effort community index), PeerTube, and Internet Archive. It does not label the other services as active feeds until a supported discovery integration exists.
 
 PeerTube is federated: results depend on the SepiaSearch index and the availability, embed policy, and media configuration of each originating instance. Some instances can become unavailable or refuse embedding. When the embed fails, the watch view offers the original source link. Internet Archive availability and MP4 derivatives also depend on each item's metadata and files.
 
@@ -34,7 +44,7 @@ View counts are shown only when the source supplies them. Internet Archive expos
 - No registration or sign-in.
 - No QuietFeed account system or analytics.
 - Saved and history data remain in browser local storage.
-- Search requests go directly from the browser to PeerTube's SepiaSearch index and Internet Archive.
+- Search requests go directly from the browser to PeerTube's SepiaSearch index, public Invidious instances, and Internet Archive.
 - External video embeds and media hosts may receive normal connection metadata from your browser.
 
 ## Deployment
