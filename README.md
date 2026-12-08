@@ -20,7 +20,7 @@ Open http://localhost:8080. You can also serve the repository with any static we
 4. The watch page streams that file from the Archive's public `/download/{identifier}/{filename}` endpoint using the browser's native HTML5 video player.
 5. Thumbnails use the Archive's public item image service; the original item page remains available as a fallback.
 
-Search supports item titles, descriptions, and subjects. Browse topics use the same Archive metadata index. The home feed defaults to most-downloaded items; sorting also supports recently added, release date, and title. Pagination fetches more catalog records as needed.
+Search supports item titles, creators, descriptions, and subjects. Browse topics use the same Archive metadata index. The home feed defaults to most-downloaded items; sorting also supports recently added, release date, and title. Pagination fetches more catalog records as needed.
 
 The app reads public metadata only. It does not scrape third-party platforms, proxy media, rehost videos, or require an Internet Archive account.
 
