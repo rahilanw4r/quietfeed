@@ -11,3 +11,5 @@ body.dark{--bg:#191917;--surface:#22221f;--surface-2:#2b2b27;--text:#e9e8e2;--mu
 .short-player video{width:100%;height:100%;object-fit:contain;background:#080808}
 
 .topic-nav{max-height:36vh;overflow-y:auto;padding-right:3px}.sort-label{font-size:10px;color:var(--muted);align-self:center}.sort-select{min-width:145px;cursor:pointer;color:var(--text);background-color:var(--surface)}.archive-player-label{font-size:9px;letter-spacing:1.2px;color:var(--muted)}.short-player video{width:100%;height:100%;object-fit:contain;background:#080808}
+
+.archive-fallback-link{position:absolute;z-index:2;left:12px;bottom:12px;padding:7px 10px;border-radius:4px;background:rgba(0,0,0,.72);color:#fff;font-size:10px}.player-frame iframe{width:100%;height:100%;border:0}.short-player iframe{width:100%;height:100%;border:0}
