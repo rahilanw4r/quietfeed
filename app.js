@@ -51,25 +51,23 @@
   }
   function searchQueries() {
     const clean = [state.query, state.category].filter(Boolean).join(' ')
-      .normalize('NFKC').replace(/[^\\p{L}\\p{N}\\s]/gu, ' ')
-      .replace(/\\s+/g, ' ').trim().slice(0, 120);
+      .normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/\s+/g, ' ').trim().slice(0, 120);
     if (!clean) return ['mediatype:movies'];
-    const tokens = clean.split(/\\s+/).filter(Boolean).slice(0, 8);
+    const stop = new Set(['the','a','an','of','and','or','to','in','on','for','movie','film','video']);
+    const tokens = clean.split(/\s+/).filter(Boolean).slice(0, 8);
+    const useful = tokens.filter(token => !stop.has(token.toLowerCase()));
     const phrase = '"' + clean.replace(/"/g, '') + '"';
-    const exactTitle = 'title:' + phrase;
-    const titleTerms = tokens.map(token => 'title:' + token).join(' AND ');
-    const broadFields = ['title','creator','subject','description','identifier'].map(field =>
-      '(' + [phrase, ...tokens].map(token => field + ':' + token).join(' OR ') + ')'
-    );
-    // Search in stages: exact title across the Archive first, then movie-title
-    // matches, then broader metadata. This catches records whose mediatype or
-    // descriptive fields are inconsistently indexed.
-    return [
-      exactTitle,
-      '(' + exactTitle + ' OR title:(' + tokens.join(' AND ') + ')) AND mediatype:movies',
-      'mediatype:movies AND (' + broadFields.join(' OR ') + ')',
-      titleTerms
-    ];
+    const exactPhrase = 'mediatype:movies AND title:' + phrase;
+    const titleTerms = useful.length
+      ? 'mediatype:movies AND title:(' + useful.join(' AND ') + ')'
+      : exactPhrase;
+    const fields = ['title','creator','subject','description','identifier'];
+    const broadTerms = useful.length ? useful : tokens;
+    const broad = 'mediatype:movies AND (' + fields.map(field =>
+      '(' + [phrase, ...broadTerms].map(term => field + ':' + term).join(' OR ') + ')'
+    ).join(' OR ') + ')';
+    return [...new Set([exactPhrase, titleTerms, broad])];
   }
   function playableFiles(files) {
     return (files || []).filter(file => {
@@ -216,15 +214,13 @@
       const params = new URLSearchParams();
       params.set('q', query);
       ['identifier','title','creator','year','downloads','description','subject','publicdate','mediatype','format','date','runtime','collection'].forEach(field => params.append('fl[]', field));
-      params.set('rows', String(PAGE_SIZE));
+      params.set('rows', '30');
       params.set('page', String(page));
-      params.set('output','json');
-      try {
-        const response = await fetch(SEARCH_API + '?' + params.toString(), {signal:AbortSignal.timeout(18000)});
-        if (!response.ok) return {index, docs:[], total:0};
-        const data = await response.json();
-        return {index, docs:data.response?.docs || [], total:Number(data.response?.numFound || 0)};
-      } catch { return {index, docs:[], total:0}; }
+      params.set('output', 'json');
+      const response = await fetch(SEARCH_API + '?' + params.toString(), {signal:AbortSignal.timeout(18000)});
+      if (!response.ok) throw new Error('Internet Archive search returned ' + response.status);
+      const data = await response.json();
+      return {index, docs:data.response?.docs || [], total:Number(data.response?.numFound || 0)};
     }));
     const unique = new Map();
     searches.sort((a,b) => a.index - b.index).forEach(batch => {
@@ -235,12 +231,16 @@
         else existing._searchRank = Math.min(existing._searchRank, batch.index);
       });
     });
-    const docs = [...unique.values()];
+    const normalized = cleanSearchText(state.query);
+    const docs = [...unique.values()].sort((a,b) =>
+      titleMatchScore(b.title, normalized) - titleMatchScore(a.title, normalized) ||
+      a._searchRank - b._searchRank ||
+      Number(b.downloads || 0) - Number(a.downloads || 0)
+    ).slice(0, 36);
     const videos = await withLimit(docs, 12, async doc => {
       const video = await resolveItem(doc);
       return video ? {...video, _searchRank:doc._searchRank} : null;
     });
-    const normalized = cleanSearchText(state.query);
     videos.sort((a,b) =>
       titleMatchScore(b.title, normalized) - titleMatchScore(a.title, normalized) ||
       a._searchRank - b._searchRank ||
