@@ -3,12 +3,12 @@
 
   const SEARCH_API = 'https://archive.org/advancedsearch.php';
   const META_API = 'https://archive.org/metadata/';
-  const PAGE_SIZE = 18;
+  const PAGE_SIZE = 12;
   const $ = id => document.getElementById(id);
   const state = {
-    view: 'home', query: '', category: '', sort: 'downloads desc', page: 1,
-    results: [], shorts: [], shortIndex: 0, shortTopic: 'all',
-    current: null, related: [], relatedRequest: 0, loading: false, hasMore: true, requestId: 0
+    view: 'home', query: '', category: '', sort: 'publicdate desc', page: 1,
+    results: [], current: null, related: [], relatedRequest: 0,
+    loading: false, hasMore: true, requestId: 0
   };
   const savedRecords = readStore('quietfeed:saved', []).filter(v => v && v.id && v.id.startsWith('ia:')).map(v => ({...v, identifier:v.identifier || v.id.slice(3)}));
   const saved = new Set(savedRecords.map(v => v.id));
@@ -74,22 +74,24 @@
     return (files || []).filter(file => {
       const name = String(file.name || '').toLowerCase();
       const format = String(file.format || '').toLowerCase();
-      return !file.private && (/\.(mp4|webm|ogv)$/.test(name)) &&
-        !/(sample|spectrogram|thumbnail|_thumb|_small)/.test(name) &&
-        !/(metadata|item tile|h.264 ia|mpeg4 derived)/.test(format);
+      return !file.private && /\.(mp4|m4v|webm|ogv)$/.test(name) &&
+        !/(sample|spectrogram|thumbnail|_thumb|_small|_orig\.)/.test(name) &&
+        !/(metadata|item tile|spectrogram|thumbnail)/.test(format);
     }).sort((a,b) => {
-      const rank = file => {
-        const n = String(file.name || '').toLowerCase();
-        const f = String(file.format || '').toLowerCase();
-        if (n.endsWith('_512kb.mp4')) return 0;
-        if (n.endsWith('_480p.mp4')) return 1;
-        if (n.endsWith('_360p.mp4')) return 2;
-        if (n.endsWith('.mp4') && (f.includes('mpeg4') || f.includes('mpeg-4'))) return 3;
-        if (n.endsWith('.mp4')) return 4;
-        if (n.endsWith('.webm')) return 5;
-        return 6;
+      const codecRank = file => /\.(mp4|m4v)$/i.test(file.name || '') ? 0 : /\.webm$/i.test(file.name || '') ? 1 : 2;
+      const quality = file => {
+        const name = String(file.name || '').toLowerCase();
+        const named = name.match(/(?:^|[_-])(2160|1440|1080|720|480|360)p(?:[_-]|\.)/);
+        if (named) return Number(named[1]);
+        const width = Number(file.width || 0);
+        const height = Number(file.height || 0);
+        if (width && height) return Math.round(Math.sqrt(width * height));
+        const bitrate = name.match(/_(\d+)kb(?:ps)?\./);
+        return bitrate ? Number(bitrate[1]) / 2.5 : 0;
       };
-      return rank(a)-rank(b) || Number(b.size || 0)-Number(a.size || 0);
+      return codecRank(a) - codecRank(b) ||
+        quality(b) - quality(a) ||
+        Number(b.size || 0) - Number(a.size || 0);
     });
   }
   function fileURL(identifier, filename) {
@@ -177,12 +179,12 @@
     params.set('rows', String(PAGE_SIZE));
     params.set('page', String(page));
     params.set('output','json');
-    if (!state.query && !state.category) params.append('sort[]', 'downloads desc');
+    params.append('sort[]', state.sort);
     const response = await fetch(SEARCH_API + '?' + params.toString(), {signal:AbortSignal.timeout(18000)});
     if (!response.ok) throw new Error('Internet Archive search returned ' + response.status);
     const data = await response.json();
     const docs = data.response?.docs || [];
-    const videos = await withLimit(docs, 5, resolveItem);
+    const videos = await withLimit(docs, 8, resolveItem);
     return {videos, total:Number(data.response?.numFound || 0), rawCount:docs.length};
   }
   function showSkeletons() {
@@ -260,7 +262,7 @@
       if (request !== state.relatedRequest || state.current?.id !== current.id) return;
       state.related = items;
       $('upNextCount').textContent = items.length ? items.length + ' items' : '';
-      $('upNextList').innerHTML = items.map(v => '<div class="next-item" data-next-id="' + esc(v.id) + '"><div class="next-thumb"><img loading="lazy" decoding="async" src="' + esc(v.thumbnail) + '"' + (v.thumbnailFallback ? ' data-fallback="' + esc(v.thumbnailFallback) + '"' : '') + ' alt="" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback}else{this.remove()}"></div><div class="next-copy"><div class="next-title">' + esc(v.title) + '</div><div class="next-sub">' + esc(v.creator) + '</div><div class="next-reason">' + esc(v.relatedReason) + '</div></div></div>').join('') || '<div class="related-status">No close catalogue matches were found for this item.</div>';
+      $('upNextList').innerHTML = items.map(v => '<button type="button" class="next-item" data-next-id="' + esc(v.id) + '"><div class="next-thumb"><img loading="lazy" decoding="async" src="' + esc(v.thumbnail) + '"' + (v.thumbnailFallback ? ' data-fallback="' + esc(v.thumbnailFallback) + '"' : '') + ' alt="" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback}else{this.remove()}"></div><div class="next-copy"><div class="next-title">' + esc(v.title) + '</span><span class="next-sub">' + esc(v.creator) + '</span><span class="next-reason">' + esc(v.relatedReason) + '</span></span></button>').join('') || '<div class="related-status">No close catalogue matches were found for this item.</div>';
     }).catch(() => {
       if (request === state.relatedRequest) $('upNextList').innerHTML = '<div class="related-status">Related items could not be loaded right now.</div>';
     });
@@ -281,7 +283,7 @@
     const params = new URLSearchParams();
     params.set('q', 'mediatype:movies AND (' + clauses.join(' OR ') + ')');
     ['identifier','title','creator','year','downloads','description','subject','collection','publicdate'].forEach(field => params.append('fl[]', field));
-    params.set('rows', '36');
+    params.set('rows', '18');
     params.set('page', '1');
     params.set('output', 'json');
     params.append('sort[]', 'downloads desc');
@@ -289,7 +291,7 @@
     if (!response.ok) throw new Error('Related Archive search failed');
     const data = await response.json();
     const docs = (data.response?.docs || []).filter(item => item.identifier !== video.identifier);
-    const candidates = await withLimit(docs, 4, resolveItem);
+    const candidates = await withLimit(docs, 6, resolveItem);
     const targetSubjects = new Set(subjects.map(v => v.toLowerCase()));
     const targetCreator = String(video.creator || '').toLowerCase();
     const targetCollections = new Set(collections.map(v => v.toLowerCase()));
@@ -338,7 +340,6 @@
   function openWatch(video) {
     state.current = video;
     $('contentView').classList.add('hidden');
-    $('shortsView').classList.add('hidden');
     $('theater').classList.remove('hidden');
     $('watchTitle').textContent = video.title;
     $('watchSource').textContent = 'INTERNET ARCHIVE · ' + (video.format || 'VIDEO');
@@ -374,23 +375,21 @@
     state.view = view;
     state.query = '';
     state.category = '';
-    state.sort = 'downloads desc';
+    state.sort = 'publicdate desc';
+    $('sortSelect').value = state.sort;
     $('searchInput').value = '';
     $('theater').classList.add('hidden');
-    $('shortsView').classList.add('hidden');
     $('contentView').classList.remove('hidden');
     document.querySelectorAll('.nav-item,.mobile-nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === view));
     const titles = {
-      home:['Discover','Explore playable films, documentaries, animation and rare footage.','THE INTERNET ARCHIVE'],
-      shorts:['Short videos','Short-form videos found in the Internet Archive catalog.','ARCHIVE CLIPS'],
+      home:['Discover','Explore films, documentaries, animation, educational recordings and historical footage.','THE INTERNET ARCHIVE'],
       saved:['Saved','Your private watchlist, stored only in this browser.','YOUR LIBRARY'],
-      history:['History','Continue watching items opened on this device.','YOUR LIBRARY']
+      history:['History','Items you have opened on this device.','YOUR LIBRARY']
     };
     heading(...(titles[view] || titles.home));
     $('sidebar').classList.remove('open');
     document.body.classList.remove('menu-open');
     $('menuToggle').setAttribute('aria-expanded','false');
-    if (view === 'shorts') { showShorts(); return; }
     loadFeed({reset:true});
   }
   async function search(query) {
@@ -402,7 +401,6 @@
     state.query = value;
     state.category = '';
     $('theater').classList.add('hidden');
-    $('shortsView').classList.add('hidden');
     $('contentView').classList.remove('hidden');
     document.querySelectorAll('.nav-item,.mobile-nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'home'));
     heading('Search results', 'Matches from the Internet Archive catalogue for “' + value + '”.', 'INTERNET ARCHIVE');
@@ -410,53 +408,6 @@
     document.body.classList.remove('menu-open');
     $('menuToggle').setAttribute('aria-expanded','false');
     await loadFeed({reset:true});
-  }
-  async function showShorts() {
-    $('contentView').classList.add('hidden');
-    $('theater').classList.add('hidden');
-    $('shortsView').classList.remove('hidden');
-    $('shortPlayer').innerHTML = '<div class="short-loading">Finding short videos in the Archive…</div>';
-    const prior = state.query;
-    state.query = state.shortTopic === 'all' ? '' : state.shortTopic;
-    state.category = '';
-    try {
-      const result = await fetchArchivePage(1);
-      state.shorts = result.videos.filter(v => v.duration > 0 && v.duration <= 90);
-      state.shortIndex = 0;
-      if (!state.shorts.length) {
-        $('shortPlayer').innerHTML = '<div class="short-loading">No short playable videos were found for this topic. The Archive is primarily a long-form collection.</div>';
-        $('shortCounter').textContent = 'Try another topic';
-      } else renderShort();
-    } catch {
-      $('shortPlayer').innerHTML = '<div class="short-loading">Internet Archive is temporarily unavailable.</div>';
-      $('shortCounter').textContent = '';
-    } finally { state.query = prior; }
-  }
-  function renderShort() {
-    const video = state.shorts[state.shortIndex];
-    if (!video) return;
-    $('shortPlayer').innerHTML = '';
-    const player = document.createElement('video');
-    player.src = video.stream;
-    player.controls = true;
-    player.autoplay = true;
-    player.playsInline = true;
-    player.poster = video.thumbnail;
-    player.onerror = () => playbackFallback($('shortPlayer'), video);
-    $('shortPlayer').appendChild(player);
-    const overlay = document.createElement('div');
-    overlay.className = 'short-overlay';
-    overlay.innerHTML = '<h3>' + esc(video.title) + '</h3><p>' + esc(video.creator) + ' · Internet Archive</p>';
-    $('shortPlayer').appendChild(overlay);
-    $('shortCounter').textContent = (state.shortIndex + 1) + ' / ' + state.shorts.length;
-  }
-  function playbackShortFallback(video) {
-    $('shortPlayer').innerHTML = '<div class="short-loading">Could not play this file. <a href="' + esc(video.original) + '" target="_blank" rel="noopener noreferrer">Open on Internet Archive</a></div>';
-  }
-  function stepShort(delta) {
-    if (!state.shorts.length) return;
-    state.shortIndex = (state.shortIndex + delta + state.shorts.length) % state.shorts.length;
-    renderShort();
   }
   function goBack() {
     if (!$('theater').classList.contains('hidden')) {
@@ -476,8 +427,7 @@
       state.category = topic.dataset.category;
       state.query = '';
       $('theater').classList.add('hidden');
-      $('shortsView').classList.add('hidden');
-      $('contentView').classList.remove('hidden');
+        $('contentView').classList.remove('hidden');
       heading(topic.dataset.category, 'Videos and films from the Archive related to ' + topic.dataset.category.toLowerCase() + '.', 'BROWSE ARCHIVE TOPICS');
       document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'home'));
       $('sidebar').classList.remove('open');
@@ -500,7 +450,7 @@
     state.page++;
     await loadFeed({reset:false});
   });
-  $('refreshButton').addEventListener('click', () => state.view === 'shorts' ? showShorts() : loadFeed({reset:true}));
+  $('refreshButton').addEventListener('click', () => loadFeed({reset:true}));
   $('themeToggle').addEventListener('click', () => {
     document.body.classList.toggle('dark');
     const dark = document.body.classList.contains('dark');
@@ -524,17 +474,10 @@
     $('menuToggle').setAttribute('aria-expanded','false');
   });
   $('backButton').addEventListener('click', goBack);
-  $('shortsBack').addEventListener('click', () => changeView('home'));
   $('saveCurrent').addEventListener('click', () => state.current && toggleSave(state.current.id));
-  // Internet Archive items use their original playback aspect ratio; no artificial crop mode.
-  $('shortPrev').addEventListener('click', () => stepShort(-1));
-  $('shortNext').addEventListener('click', () => stepShort(1));
-  $('shortTopics').addEventListener('click', event => {
-    const button = event.target.closest('[data-short-topic]');
-    if (!button) return;
-    state.shortTopic = button.dataset.shortTopic;
-    $('shortTopics').querySelectorAll('button').forEach(item => item.classList.toggle('selected', item === button));
-    showShorts();
+  $('sortSelect').addEventListener('change', () => {
+    state.sort = $('sortSelect').value;
+    loadFeed({reset:true});
   });
   $('emptyAction').addEventListener('click', () => changeView('home'));
   document.addEventListener('keydown', event => {
@@ -550,9 +493,11 @@
       }
       else if (!$('theater').classList.contains('hidden')) goBack();
     }
-    if (!typing && !$('shortsView').classList.contains('hidden')) {
-      if (event.key === 'ArrowDown' || event.key === 'ArrowRight') { event.preventDefault(); stepShort(1); }
-      if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') { event.preventDefault(); stepShort(-1); }
+    if (!typing && (event.key === 'Enter' || event.key === ' ') && event.target.closest('.video-card') && !event.target.closest('button')) {
+      event.preventDefault();
+      const card = event.target.closest('.video-card');
+      const video = state.results.find(item => item.id === card.dataset.videoId);
+      if (video) openWatch(video);
     }
   });
 
