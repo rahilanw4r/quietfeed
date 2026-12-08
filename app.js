@@ -262,14 +262,18 @@
       .replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
   }
   function titleMatchScore(title, query) {
-    if (!query) return 0;
+    const normalized = cleanSearchText(query);
+    const words = normalized.split(/\s+/).filter(word =>
+      word && !/^(the|a|an|movie|movies|film|films|video|videos|full|watch|online)$/i.test(word)
+    );
+    const phrase = words.join(' ');
+    if (!phrase) return 0;
     const candidate = cleanSearchText(title);
-    if (candidate === query) return 100;
-    if (candidate.startsWith(query)) return 85;
-    if (candidate.includes(query)) return 75;
-    const words = query.split(' ').filter(Boolean);
+    if (candidate === phrase) return 1000;
+    if (candidate.startsWith(phrase)) return 850;
+    if (candidate.includes(phrase)) return 750;
     const hits = words.filter(word => candidate.includes(word)).length;
-    return words.length ? Math.round(hits / words.length * 60) : 0;
+    return words.length ? Math.round(hits / words.length * 600) : 0;
   }
   function showSkeletons() {
     $('videoGrid').innerHTML = Array.from({length:9}, () => '<div class="video-card skeleton"><div class="thumbnail-wrap"></div><div class="card-details"><div class="source-avatar"></div><div class="card-copy"><div class="card-title"></div><div class="card-creator"></div></div></div></div>').join('');
@@ -413,6 +417,20 @@
   function mountPlayer(video, container) {
     container.innerHTML = '';
     container.classList.remove('vertical');
+    if (video.accessRestricted) {
+      const message = document.createElement('div');
+      message.className = 'player-placeholder';
+      message.textContent = 'This item has restricted video files. Sign in or request access on Internet Archive if the item owner permits it.';
+      container.appendChild(message);
+      const accessLink = document.createElement('a');
+      accessLink.href = video.original;
+      accessLink.target = '_blank';
+      accessLink.rel = 'noopener noreferrer';
+      accessLink.textContent = 'Open item on Internet Archive ↗';
+      accessLink.className = 'archive-fallback-link';
+      container.appendChild(accessLink);
+      return;
+    }
     if (!video.stream) { playbackFallback(container, video); return; }
     const player = document.createElement('video');
     player.controls = true;
