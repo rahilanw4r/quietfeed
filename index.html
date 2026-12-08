@@ -52,7 +52,7 @@
         <div class="mobile-brand">quietfeed</div>
         <form class="search-form" id="searchForm" role="search">
           <span class="search-symbol" aria-hidden="true">⌕</span>
-          <input id="searchInput" type="search" placeholder="Search videos, creators, topics…" autocomplete="off" aria-label="Search videos" />
+          <input id="searchInput" type="search" placeholder="Search films, creators, subjects and more…" autocomplete="off" aria-label="Search videos" />
           <kbd aria-hidden="true">/</kbd>
           <button type="submit" class="search-submit">Search</button>
         </form>
@@ -64,9 +64,19 @@
           <div><div class="eyebrow" id="eyebrow">INTERNET ARCHIVE VIDEO LIBRARY</div><h1 id="pageTitle">Discover</h1><p id="pageSubtitle">Search and watch films, documentaries, animation and rare footage.</p></div>
           <div class="heading-actions" id="headingActions"></div>
         </div>
+        <div class="discovery-strip" id="searchSuggestions">
+          <div class="discovery-copy"><span class="discovery-kicker">A PLACE TO START</span><span>Curious? Try a search.</span></div>
+          <div class="suggestion-chips" aria-label="Suggested searches">
+            <button class="suggestion-chip" data-search-term="silent films">Silent films</button>
+            <button class="suggestion-chip" data-search-term="space exploration">Space exploration</button>
+            <button class="suggestion-chip" data-search-term="classic animation">Classic animation</button>
+            <button class="suggestion-chip" data-search-term="computer history">Computer history</button>
+            <button class="suggestion-chip" data-search-term="nature documentary">Nature</button>
+          </div>
+        </div>
         <div class="filter-row" id="filterRow">
-          <div class="chip-group"><label class="sort-label" for="sortSelect">Sort by</label><select class="filter-chip sort-select" id="sortSelect"><option value="downloads desc">Most downloaded</option><option value="publicdate desc">Recently added</option><option value="date desc">Release date</option><option value="titleSorter asc">Title A–Z</option></select></div>
           <span class="result-count" id="resultCount" aria-live="polite"></span>
+          <span class="archive-note">A growing collection from the Internet Archive</span>
         </div>
         <div class="video-grid" id="videoGrid" aria-live="polite"></div>
         <div class="load-more-wrap" id="loadMoreWrap"><button class="load-more" id="loadMore">Load more</button></div>
