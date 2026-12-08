@@ -148,7 +148,7 @@
       state.results = local;
       renderGrid(); state.loading = false; return;
     }
-    const ptPromise = fetchPeerTube({query, start, category, live:isLive, sort: state.view === 'home' && !query && !category ? '-trending' : '-match'});
+    const ptPromise = fetchPeerTube({query, start, category, live:isLive, sort: '-trending'});
     const iaPromise = (isLive || state.view === 'shorts') ? Promise.resolve([]) : fetchInternetArchive(query, state.page + 1, category);
     const [pt, ia] = await Promise.allSettled([ptPromise, iaPromise]);
     if (requestId !== state.requestId) return;
