@@ -36,6 +36,15 @@
     if (!n) return '';
     return n >= 3600 ? [Math.floor(n/3600),String(Math.floor(n%3600/60)).padStart(2,'0'),String(n%60).padStart(2,'0')].join(':') : [Math.floor(n/60),String(n%60).padStart(2,'0')].join(':');
   }
+  function parseDuration(value) {
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    const text = String(value || '').trim();
+    if (!text) return 0;
+    if (/^\\d+(?:\\.\\d+)?$/.test(text)) return Number(text);
+    const parts = text.split(':').map(Number);
+    if (parts.some(part => !Number.isFinite(part))) return 0;
+    return parts.reduce((total, part) => total * 60 + part, 0);
+  }
   function compact(value) {
     const n = Number(value || 0);
     return n >= 1e6 ? (n/1e6).toFixed(1).replace(/\.0$/,'') + 'M' : n >= 1e3 ? (n/1e3).toFixed(1).replace(/\.0$/,'') + 'K' : n ? n.toLocaleString() : '';
@@ -100,7 +109,7 @@
         id:'ia:' + item.identifier, source:'Internet Archive',
         identifier:item.identifier, title:item.title || meta.title || item.identifier,
         creator:Array.isArray(creator) ? creator.join(', ') : creator,
-        duration:Number(file.length || meta.runtime || 0),
+        duration:parseDuration(file.length || meta.runtime || 0),
         views:Number(item.downloads || 0),
         thumbnail:'https://archive.org/services/img/' + encodeURIComponent(item.identifier),
         stream:fileURL(item.identifier, file.name),
@@ -256,6 +265,7 @@
     state.query = '';
     state.category = '';
     state.sort = 'downloads desc';
+    $('sortSelect').value = state.sort;
     $('searchInput').value = '';
     $('theater').classList.add('hidden');
     $('shortsView').classList.add('hidden');
@@ -392,12 +402,7 @@
   $('backButton').addEventListener('click', goBack);
   $('shortsBack').addEventListener('click', () => changeView('home'));
   $('saveCurrent').addEventListener('click', () => state.current && toggleSave(state.current.id));
-  document.querySelector('.theater-tools').addEventListener('click', event => {
-    const button = event.target.closest('[data-aspect]');
-    if (!button || !state.current) return;
-    document.querySelectorAll('.aspect-button').forEach(item => item.classList.toggle('active', item === button));
-    $('playerFrame').classList.toggle('vertical', button.dataset.aspect === '9:16');
-  });
+  // Internet Archive items use their original playback aspect ratio; no artificial crop mode.
   $('shortPrev').addEventListener('click', () => stepShort(-1));
   $('shortNext').addEventListener('click', () => stepShort(1));
   $('shortTopics').addEventListener('click', event => {
