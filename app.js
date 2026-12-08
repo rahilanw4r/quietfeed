@@ -8,7 +8,7 @@
   const state = {
     view: 'home', query: '', category: '', sort: 'downloads desc', page: 1,
     results: [], shorts: [], shortIndex: 0, shortTopic: 'all',
-    current: null, loading: false, hasMore: true, requestId: 0
+    current: null, related: [], relatedRequest: 0, loading: false, hasMore: true, requestId: 0
   };
   const savedRecords = readStore('quietfeed:saved', []).filter(v => v && v.id && v.id.startsWith('ia:')).map(v => ({...v, identifier:v.identifier || v.id.slice(3)}));
   const saved = new Set(savedRecords.map(v => v.id));
@@ -116,7 +116,8 @@
       const file = playableFiles(record.files)[0];
       if (!file) return null;
       const meta = record.metadata;
-      const creator = meta.creator || meta.contributor || 'Internet Archive contributor';
+      const creator = meta.creator || meta.contributor || 'Unknown creator';
+      const asList = value => (Array.isArray(value) ? value : value ? [value] : []).map(v => String(v).trim()).filter(Boolean);
       return {
         id:'ia:' + item.identifier, source:'Internet Archive',
         identifier:item.identifier, title:item.title || meta.title || item.identifier,
@@ -129,6 +130,11 @@
         description:String(item.description || meta.description || '').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,1800),
         published:item.year || meta.year || meta.date || '',
         license:meta.licenseurl || meta.rights || '',
+        subjects:asList(meta.subject).slice(0,16),
+        collections:asList(meta.collection).slice(0,8),
+        mediatype:asList(meta.mediatype),
+        language:asList(meta.language).slice(0,5),
+        date:meta.date || meta.year || '',
         format:file.format || file.name.split('.').pop().toUpperCase(),
         fileSize:Number(file.size || 0),
         isLive:false, short:false
@@ -175,7 +181,6 @@
     $('emptyState').classList.toggle('hidden', list.length > 0);
     $('loadMoreWrap').classList.toggle('hidden', !state.hasMore || state.view === 'saved' || state.view === 'history');
     $('filterRow').classList.toggle('hidden', state.view === 'saved' || state.view === 'history');
-    $('searchSuggestions').classList.toggle('hidden', state.view !== 'home' || Boolean(state.query || state.category));
   }
   async function loadFeed({reset=true}={}) {
     if (state.loading) return;
@@ -217,9 +222,54 @@
     }
   }
   function renderUpNext() {
-    const list = state.results.filter(v => v.id !== state.current?.id).slice(0,10);
-    $('upNextCount').textContent = list.length ? list.length + ' videos' : '';
-    $('upNextList').innerHTML = list.map(v => '<div class="next-item" data-next-id="' + esc(v.id) + '"><div class="next-thumb"><img loading="lazy" src="' + esc(v.thumbnail) + '" alt=""></div><div class="next-copy"><div class="next-title">' + esc(v.title) + '</div><div class="next-sub">' + esc(v.creator) + '</div></div></div>').join('') || '<div class="card-stats">No more videos in this feed.</div>';
+    const current = state.current;
+    if (!current) return;
+    const request = ++state.relatedRequest;
+    $('upNextCount').textContent = '';
+    $('upNextList').innerHTML = '<div class="related-status">Searching the Archive catalogue for shared subjects and creators…</div>';
+    fetchRelated(current).then(items => {
+      if (request !== state.relatedRequest || state.current?.id !== current.id) return;
+      state.related = items;
+      $('upNextCount').textContent = items.length ? items.length + ' items' : '';
+      $('upNextList').innerHTML = items.map(v => '<div class="next-item" data-next-id="' + esc(v.id) + '"><div class="next-thumb"><img loading="lazy" src="' + esc(v.thumbnail) + '" alt=""></div><div class="next-copy"><div class="next-title">' + esc(v.title) + '</div><div class="next-sub">' + esc(v.creator) + '</div><div class="next-reason">' + esc(v.relatedReason) + '</div></div></div>').join('') || '<div class="related-status">No close catalogue matches were found for this item.</div>';
+    }).catch(() => {
+      if (request === state.relatedRequest) $('upNextList').innerHTML = '<div class="related-status">Related items could not be loaded right now.</div>';
+    });
+  }
+  function archiveTerm(value) {
+    return String(value || '').normalize('NFKC').replace(/[\\"]/g, ' ').replace(/[{}()\\[\\]^~*?:+!]/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 100);
+  }
+  async function fetchRelated(video) {
+    const subjects = (video.subjects || []).map(archiveTerm).filter(v => v.length > 2).slice(0, 5);
+    const creator = archiveTerm(video.creator);
+    const collections = (video.collections || []).map(archiveTerm).filter(Boolean).slice(0, 2);
+    const clauses = subjects.map(term => 'subject:"' + term + '"');
+    if (creator && creator !== 'Unknown creator' && creator.length > 2) clauses.push('creator:"' + creator + '"');
+    if (!clauses.length && collections.length) collections.forEach(term => clauses.push('collection:"' + term + '"'));
+    if (!clauses.length) return [];
+    const params = new URLSearchParams();
+    params.set('q', 'mediatype:movies AND (' + clauses.join(' OR ') + ')');
+    ['identifier','title','creator','year','downloads','description','subject','collection','publicdate'].forEach(field => params.append('fl[]', field));
+    params.set('rows', '36');
+    params.set('page', '1');
+    params.set('output', 'json');
+    params.append('sort[]', 'downloads desc');
+    const response = await fetch(SEARCH_API + '?' + params.toString(), {signal:AbortSignal.timeout(18000)});
+    if (!response.ok) throw new Error('Related Archive search failed');
+    const data = await response.json();
+    const docs = (data.response?.docs || []).filter(item => item.identifier !== video.identifier);
+    const candidates = await withLimit(docs, 4, resolveItem);
+    const targetSubjects = new Set(subjects.map(v => v.toLowerCase()));
+    const targetCreator = String(video.creator || '').toLowerCase();
+    const targetCollections = new Set(collections.map(v => v.toLowerCase()));
+    return candidates.map(item => {
+      const shared = (item.subjects || []).filter(s => targetSubjects.has(archiveTerm(s).toLowerCase()));
+      const sameCreator = item.creator && item.creator.toLowerCase() === targetCreator;
+      const sameCollection = (item.collections || []).some(c => targetCollections.has(archiveTerm(c).toLowerCase()));
+      const score = shared.length * 3 + (sameCreator ? 4 : 0) + (sameCollection ? 2 : 0);
+      const reason = sameCreator ? 'Same creator' : shared.length ? 'Shared subject: ' + shared.slice(0,2).join(', ') : sameCollection ? 'Same Archive collection' : 'Related catalogue record';
+      return {...item, relatedScore:score, relatedReason:reason};
+    }).sort((a,b) => b.relatedScore-a.relatedScore || b.views-a.views).slice(0,8);
   }
   function mountPlayer(video, container) {
     container.innerHTML = '';
@@ -263,6 +313,7 @@
     $('watchSource').textContent = 'INTERNET ARCHIVE · ' + (video.format || 'VIDEO');
     $('watchMeta').textContent = [video.creator, video.views ? compact(video.views) + ' downloads' : '', video.duration ? duration(video.duration) : '', video.published].filter(Boolean).join(' · ');
     $('watchDescription').textContent = video.description || 'No description supplied for this Archive item.';
+    $('watchSubjects').innerHTML = (video.subjects || []).slice(0,12).map(subject => '<span class="subject-tag">' + esc(subject) + '</span>').join('');
     $('originalLink').href = video.original;
     $('saveCurrent').textContent = saved.has(video.id) ? '♥ Saved' : '♡ Save';
     document.querySelectorAll('.aspect-button').forEach(b => b.classList.toggle('active', b.dataset.aspect === '16:9'));
@@ -294,7 +345,6 @@
     state.category = '';
     state.sort = 'downloads desc';
     $('searchInput').value = '';
-    $('searchSuggestions').classList.toggle('hidden', view !== 'home');
     $('theater').classList.add('hidden');
     $('shortsView').classList.add('hidden');
     $('contentView').classList.remove('hidden');
@@ -322,8 +372,7 @@
     $('shortsView').classList.add('hidden');
     $('contentView').classList.remove('hidden');
     document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'home'));
-    heading('Search results', 'Results from the Internet Archive for “' + value + '”.', 'SEARCH THE ARCHIVE');
-    $('searchSuggestions').classList.add('hidden');
+    heading('Search results', 'Matches from the Internet Archive catalogue for “' + value + '”.', 'INTERNET ARCHIVE');
     $('sidebar').classList.remove('open');
     await loadFeed({reset:true});
   }
@@ -408,12 +457,6 @@
     if (next) { const video = state.results.find(v => v.id === next.dataset.nextId); if (video) openWatch(video); }
   });
   $('searchForm').addEventListener('submit', event => { event.preventDefault(); search($('searchInput').value); });
-  $('searchSuggestions').addEventListener('click', event => {
-    const chip = event.target.closest('[data-search-term]');
-    if (!chip) return;
-    $('searchInput').value = chip.dataset.searchTerm;
-    search(chip.dataset.searchTerm);
-  });
   $('loadMore').addEventListener('click', async () => {
     if (state.loading || !state.hasMore) return;
     state.page++;
