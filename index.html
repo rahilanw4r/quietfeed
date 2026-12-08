@@ -52,7 +52,7 @@
         <div class="mobile-brand">quietfeed</div>
         <form class="search-form" id="searchForm" role="search">
           <span class="search-symbol" aria-hidden="true">⌕</span>
-          <input id="searchInput" type="search" placeholder="Search films, creators, subjects and more…" autocomplete="off" aria-label="Search videos" />
+          <input id="searchInput" type="search" placeholder="Search the Archive" autocomplete="off" aria-label="Search videos" />
           <kbd aria-hidden="true">/</kbd>
           <button type="submit" class="search-submit">Search</button>
         </form>
@@ -61,18 +61,9 @@
 
       <section class="content-view" id="contentView">
         <div class="page-heading">
-          <div><div class="eyebrow" id="eyebrow">INTERNET ARCHIVE VIDEO LIBRARY</div><h1 id="pageTitle">Discover</h1><p id="pageSubtitle">Search and watch films, documentaries, animation and rare footage.</p></div>
+          <div><div class="eyebrow" id="eyebrow">INTERNET ARCHIVE VIDEO LIBRARY</div><h1 id="pageTitle">Discover</h1><p id="pageSubtitle">Films, recordings, documentaries and other moving images preserved by the Internet Archive.</p></div>
           <div class="heading-actions" id="headingActions"></div>
         </div>
-        <div class="discovery-strip" id="searchSuggestions">
-          <div class="discovery-copy"><span class="discovery-kicker">A PLACE TO START</span><span>Curious? Try a search.</span></div>
-          <div class="suggestion-chips" aria-label="Suggested searches">
-            <button class="suggestion-chip" data-search-term="silent films">Silent films</button>
-            <button class="suggestion-chip" data-search-term="space exploration">Space exploration</button>
-            <button class="suggestion-chip" data-search-term="classic animation">Classic animation</button>
-            <button class="suggestion-chip" data-search-term="computer history">Computer history</button>
-            <button class="suggestion-chip" data-search-term="nature documentary">Nature</button>
-          </div>
         </div>
         <div class="filter-row" id="filterRow">
           <span class="result-count" id="resultCount" aria-live="polite"></span>
@@ -88,9 +79,9 @@
         <div class="watch-layout">
           <div class="watch-main">
             <div class="player-frame" id="playerFrame"><div class="player-placeholder">Choose a video to start watching</div></div>
-            <div class="watch-info"><div class="watch-kicker" id="watchSource"></div><h1 id="watchTitle"></h1><div class="watch-meta" id="watchMeta"></div><div class="watch-description" id="watchDescription"></div><div class="watch-actions"><button class="action-button" id="saveCurrent">♡ Save</button><a class="action-button" id="originalLink" href="#" target="_blank" rel="noopener noreferrer">↗ Original source</a></div></div>
+            <div class="watch-info"><div class="watch-kicker" id="watchSource"></div><h1 id="watchTitle"></h1><div class="watch-meta" id="watchMeta"></div><div class="watch-description" id="watchDescription"></div><div class="watch-subjects" id="watchSubjects" aria-label="Archive subjects"></div><div class="watch-actions"><button class="action-button" id="saveCurrent">♡ Save</button><a class="action-button" id="originalLink" href="#" target="_blank" rel="noopener noreferrer">↗ Original source</a></div></div>
           </div>
-          <aside class="up-next"><div class="up-next-heading">Up next <span id="upNextCount"></span></div><div id="upNextList"></div></aside>
+          <aside class="up-next"><div class="up-next-heading">Related from the Archive <span id="upNextCount"></span></div><div id="upNextList"></div></aside>
         </div>
       </section>
 
