@@ -54,20 +54,24 @@
       .normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu, ' ')
       .replace(/\s+/g, ' ').trim().slice(0, 120);
     if (!clean) return ['mediatype:movies'];
-    const stop = new Set(['the','a','an','of','and','or','to','in','on','for','movie','film','video']);
-    const tokens = clean.split(/\s+/).filter(Boolean).slice(0, 8);
-    const useful = tokens.filter(token => !stop.has(token.toLowerCase()));
-    const phrase = '"' + clean.replace(/"/g, '') + '"';
-    const exactPhrase = 'mediatype:movies AND title:' + phrase;
-    const titleTerms = useful.length
-      ? 'mediatype:movies AND title:(' + useful.join(' AND ') + ')'
-      : exactPhrase;
-    const fields = ['title','creator','subject','description','identifier'];
-    const broadTerms = useful.length ? useful : tokens;
-    const broad = 'mediatype:movies AND (' + fields.map(field =>
-      '(' + [phrase, ...broadTerms].map(term => field + ':' + term).join(' OR ') + ')'
-    ).join(' OR ') + ')';
-    return [...new Set([exactPhrase, titleTerms, broad])];
+    // Generic words describe the request, not the film title.
+    const tokens = clean.split(/\s+/).filter(token =>
+      !/^(the|a|an|movie|movies|film|films|video|videos|full|watch|online)$/i.test(token)
+    ).slice(0, 8);
+    if (!tokens.length) return ['mediatype:movies'];
+    const phrase = '"' + tokens.join(' ').replace(/"/g, '') + '"';
+    const tokenOr = tokens.map(token => 'title:' + token).join(' OR ');
+    const tokenAnd = tokens.map(token => 'title:' + token).join(' AND ');
+    const broadFields = ['title','creator','subject','description','identifier']
+      .flatMap(field => tokens.map(token => field + ':' + token));
+    // Run progressively broader searches, while keeping every pass within
+    // the movie catalogue and deduplicating identifiers downstream.
+    return [...new Set([
+      'mediatype:movies AND title:' + phrase,
+      'mediatype:movies AND (' + tokenAnd + ')',
+      'mediatype:movies AND (' + tokenOr + ')',
+      'mediatype:movies AND (' + broadFields.join(' OR ') + ')'
+    ])];
   }
   function playableFiles(files) {
     return (files || []).filter(file => {
