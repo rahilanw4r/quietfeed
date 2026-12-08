@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#f7f8f6" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="description" content="QuietFeed is a calm, private way to discover and watch playable films and videos from the Internet Archive." />
+  <meta name="description" content="QuietFeed is a calm, private way to discover and watch films and moving images from the Internet Archive." />
   <title>QuietFeed — Discover the Archive</title>
   <link rel="preconnect" href="https://archive.org" />
   <link rel="stylesheet" href="./styles.css" />
@@ -41,17 +41,6 @@
         <div class="page-heading">
           <div><h1 id="pageTitle">Discover</h1><p id="pageSubtitle" class="hidden"></p></div>
           <div class="heading-actions" id="headingActions"></div>
-        </div>
-        <div class="filter-row" id="filterRow">
-          <span class="result-count" id="resultCount" aria-live="polite"></span>
-          <label class="sort-control" for="sortSelect">Sort
-            <select id="sortSelect" class="sort-select" aria-label="Sort archive results">
-              <option value="publicdate desc">Recently added</option>
-              <option value="downloads desc">Most downloaded</option>
-              <option value="date desc">Date published</option>
-              <option value="title asc">Title A–Z</option>
-            </select>
-          </label>
         </div>
         <div class="video-grid" id="videoGrid" aria-live="polite"></div>
         <div class="load-more-wrap" id="loadMoreWrap"><button class="load-more" id="loadMore">Load more</button></div>
