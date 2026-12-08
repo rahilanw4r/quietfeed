@@ -237,7 +237,9 @@
     });
   }
   function archiveTerm(value) {
-    return String(value || '').normalize('NFKC').replace(/[\\"]/g, ' ').replace(/[{}()\\[\\]^~*?:+!]/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 100);
+    return String(value || '').normalize('NFKC')
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/\s+/g, ' ').trim().slice(0, 100);
   }
   async function fetchRelated(video) {
     const subjects = (video.subjects || []).map(archiveTerm).filter(v => v.length > 2).slice(0, 5);
@@ -454,7 +456,7 @@
     const card = event.target.closest('[data-video-id]');
     if (card) { const video = state.results.find(v => v.id === card.dataset.videoId); if (video) openWatch(video); return; }
     const next = event.target.closest('[data-next-id]');
-    if (next) { const video = state.results.find(v => v.id === next.dataset.nextId); if (video) openWatch(video); }
+    if (next) { const video = state.related.find(v => v.id === next.dataset.nextId) || state.results.find(v => v.id === next.dataset.nextId); if (video) openWatch(video); }
   });
   $('searchForm').addEventListener('submit', event => { event.preventDefault(); search($('searchInput').value); });
   $('loadMore').addEventListener('click', async () => {
