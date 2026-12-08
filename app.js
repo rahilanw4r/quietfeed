@@ -150,17 +150,19 @@
     }
     const ptPromise = fetchPeerTube({query, start, category, live:isLive, sort: '-trending'});
     const iaPromise = (isLive || state.view === 'shorts') ? Promise.resolve([]) : fetchInternetArchive(query, state.page + 1, category);
-    const [pt, ia] = await Promise.allSettled([ptPromise, iaPromise]);
+    const ytPromise = window.QuietFeedYouTube ? window.QuietFeedYouTube.fetchVideos({query: [query, category].filter(Boolean).join(' '), page: state.page + 1, live: isLive, shorts: state.view === 'shorts'}) : Promise.resolve([]);
+    const [pt, ia, yt] = await Promise.allSettled([ptPromise, iaPromise, ytPromise]);
     if (requestId !== state.requestId) return;
     let peer = pt.status === 'fulfilled' ? pt.value : [];
     let archive = ia.status === 'fulfilled' ? ia.value : [];
+    let youtube = yt.status === 'fulfilled' ? yt.value : [];
     if (state.view === 'shorts') peer = peer.filter(v => v.duration > 0 && v.duration <= 90);
     if (state.view === 'live') peer = peer.filter(v => v.isLive);
-    const fresh = dedupe([...peer, ...archive]);
+    const fresh = dedupe([...youtube, ...peer, ...archive]);
     fresh.forEach(video => library.set(video.id, video));
     state.results = reset ? fresh : dedupe([...state.results, ...fresh]);
-    state.hasMore = peer.length >= PAGE_SIZE || archive.length >= 5;
-    if (pt.status === 'rejected' && ia.status === 'rejected') {
+    state.hasMore = peer.length >= PAGE_SIZE || archive.length >= 5 || youtube.length >= 20;
+    if (pt.status === 'rejected' && ia.status === 'rejected' && yt.status === 'rejected') {
       $('emptyTitle').textContent = 'Sources are temporarily unavailable';
       $('emptyText').textContent = 'The public video indexes did not respond. Check your connection and try again.';
     } else if (!state.results.length) {
@@ -172,11 +174,11 @@
   }
   function cardHTML(v) {
     const creator = escapeHTML(v.creator);
-    const stats = v.source === 'Internet Archive' ? (v.views ? compact(v.views) + ' downloads' : 'Internet Archive') : (v.views ? compact(v.views) + ' views' : 'PeerTube');
+    const stats = v.source === 'Internet Archive' ? (v.views ? compact(v.views) + ' downloads' : 'Internet Archive') : (v.views ? compact(v.views) + ' views' : v.source);
     return '<article class="video-card" data-video-id="' + escapeHTML(v.id) + '" tabindex="0" role="button" aria-label="Watch ' + escapeHTML(v.title) + '">' +
       '<div class="thumbnail-wrap"><img loading="lazy" src="' + escapeHTML(v.thumbnail || '') + '" alt="" onerror="this.remove()">' +
       (v.isLive ? '<span class="live-label">LIVE</span>' : (v.duration ? '<span class="duration">' + formatDuration(v.duration) + '</span>' : '')) + '</div>' +
-      '<div class="card-details"><div class="source-avatar">' + (v.source === 'PeerTube' ? 'P' : 'IA') + '</div><div class="card-copy"><p class="card-title">' + escapeHTML(v.title) + '</p><div class="card-creator">' + creator + '</div><div class="card-stats">' + escapeHTML(v.source) + ' · ' + escapeHTML(stats) + '</div></div>' +
+      '<div class="card-details"><div class="source-avatar">' + (v.source === 'PeerTube' ? 'P' : v.source === 'YouTube' ? 'YT' : 'IA') + '</div><div class="card-copy"><p class="card-title">' + escapeHTML(v.title) + '</p><div class="card-creator">' + creator + '</div><div class="card-stats">' + escapeHTML(v.source) + ' · ' + escapeHTML(stats) + '</div></div>' +
       '<button class="card-menu" data-save-id="' + escapeHTML(v.id) + '" aria-label="Save video" title="Save video">' + (saved.has(v.id) ? '♥' : '♡') + '</button></div></article>';
   }
   function renderGrid() {
@@ -211,7 +213,7 @@
     $('contentView').classList.add('hidden'); $('shortsView').classList.add('hidden'); $('theater').classList.remove('hidden');
     $('watchTitle').textContent = video.title;
     $('watchSource').textContent = video.source + (video.host ? ' · ' + new URL(video.host).hostname : '');
-    const stats = video.source === 'Internet Archive' ? compact(video.views) + ' downloads' : compact(video.views) + ' views';
+    const stats = video.source === 'Internet Archive' ? compact(video.views) + ' downloads' : (video.views ? compact(video.views) + ' views' : video.source);
     $('watchMeta').textContent = [video.creator, stats, video.duration ? formatDuration(video.duration) : 'Live stream'].filter(Boolean).join(' · ');
     $('watchDescription').textContent = video.description || 'No description provided by the publisher.';
     $('originalLink').href = video.original;
@@ -279,8 +281,12 @@
     $('contentView').classList.add('hidden'); $('theater').classList.add('hidden'); $('shortsView').classList.remove('hidden');
     $('shortPlayer').innerHTML = '<div class="short-loading">Finding short videos…</div>';
     try {
-      const data = await fetchPeerTube({query:state.shortTopic === 'all' ? '' : state.shortTopic, shorts:true, sort:'-trending'});
-      state.shorts = data.filter(v => v.duration > 0 && v.duration <= 90);
+      const [peer, youtube] = await Promise.allSettled([
+        fetchPeerTube({query:state.shortTopic === 'all' ? '' : state.shortTopic, shorts:true, sort:'-trending'}),
+        window.QuietFeedYouTube ? window.QuietFeedYouTube.fetchVideos({query:state.shortTopic === 'all' ? '' : state.shortTopic, shorts:true}) : Promise.resolve([])
+      ]);
+      const data = [...(peer.status === 'fulfilled' ? peer.value : []), ...(youtube.status === 'fulfilled' ? youtube.value : [])];
+      state.shorts = dedupe(data).filter(v => v.duration > 0 && v.duration <= 90);
       state.shortIndex = 0;
       if (!state.shorts.length) {
         $('shortPlayer').innerHTML = '<div class="short-loading">No short videos are indexed for this filter yet.</div>';
