@@ -105,12 +105,40 @@
     await Promise.all(Array.from({length:Math.min(limit,items.length)}, run));
     return out.filter(Boolean);
   }
+  function fallbackArchiveItem(item) {
+    if (item.mediatype && !String(item.mediatype).toLowerCase().includes('movies')) return null;
+    const asList = value => (Array.isArray(value) ? value : value ? [value] : []).map(v => String(v).trim()).filter(Boolean);
+    const identifier = String(item.identifier || '');
+    if (!identifier) return null;
+    return {
+      id:'ia:' + identifier, source:'Internet Archive',
+      identifier, title:item.title || identifier,
+      creator:Array.isArray(item.creator) ? item.creator.join(', ') : (item.creator || 'Unknown creator'),
+      duration:parseDuration(item.runtime || 0),
+      views:Number(item.downloads || 0),
+      thumbnail:'https://archive.org/services/img/' + encodeURIComponent(identifier),
+      thumbnailFallback:'',
+      stream:'',
+      original:'https://archive.org/details/' + encodeURIComponent(identifier),
+      description:String(item.description || '').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').slice(0,1800),
+      published:item.year || item.date || item.publicdate || '',
+      license:'',
+      subjects:asList(item.subject).slice(0,16),
+      collections:asList(item.collection).slice(0,8),
+      mediatype:['movies'],
+      language:[],
+      date:item.date || item.year || '',
+      format:'Archive player',
+      fileSize:0,
+      isLive:false
+    };
+  }
   async function resolveItem(item) {
     try {
       const response = await fetch(META_API + encodeURIComponent(item.identifier), {signal:AbortSignal.timeout(10000)});
-      if (!response.ok) return null;
+      if (!response.ok) return fallbackArchiveItem(item);
       const record = await response.json();
-      if (!record.metadata) return null;
+      if (!record.metadata) return fallbackArchiveItem(item);
       const files = Array.isArray(record.files) ? record.files : [];
       const directFile = playableFiles(files)[0] || null;
       // Internet Archive movie items can contain formats browsers cannot play
@@ -171,12 +199,12 @@
         fileSize:Number((file && file.size) || 0),
         isLive:false
       };
-    } catch { return null; }
+    } catch { return fallbackArchiveItem(item); }
   }
   async function fetchArchivePage(page) {
     const params = new URLSearchParams();
     params.set('q', queryForSearch());
-    ['identifier','title','creator','year','downloads','description','subject','publicdate','mediatype','format'].forEach(field => params.append('fl[]', field));
+    ['identifier','title','creator','year','downloads','description','subject','publicdate','mediatype','format','date','runtime','collection'].forEach(field => params.append('fl[]', field));
     params.set('rows', String(PAGE_SIZE));
     params.set('page', String(page));
     params.set('output','json');
