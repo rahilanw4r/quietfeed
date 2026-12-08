@@ -52,19 +52,21 @@
   function queryForSearch() {
     const term = [state.query, state.category].filter(Boolean).join(' ').trim();
     if (!term) return 'mediatype:movies';
-    // Use both phrase matching and all-token matching across the useful metadata
-    // fields. This is less brittle than requiring one exact phrase in one field.
-    const clean = term.normalize('NFKC').replace(/[\\u0000-\\u001f]/g, ' ')
-      .replace(/[+\\-!(){}\\[\\]^"~*?:\\\\/]/g, ' ')
-      .replace(/\\s+/g, ' ').trim().slice(0, 120);
+    // Match the full phrase and, separately, records containing every search
+    // word in the same metadata field. This avoids brittle exact-phrase-only search.
+    const clean = term.normalize('NFKC')
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/\s+/g, ' ').trim().slice(0, 120);
     if (!clean) return 'mediatype:movies';
     const phrase = '"' + clean + '"';
-    const tokens = clean.split(/\\s+/).filter(Boolean).slice(0, 8);
+    const tokens = clean.split(/\s+/).filter(Boolean).slice(0, 8);
     const fields = ['title','creator','subject','description'];
     const clauses = [];
     fields.forEach(field => {
       clauses.push(field + ':' + phrase);
-      if (tokens.length > 1) clauses.push(field + ':(' + tokens.map(token => '"' + token + '"').join(' AND ') + ')');
+      if (tokens.length > 1) {
+        clauses.push(field + ':(' + tokens.map(token => '"' + token + '"').join(' AND ') + ')');
+      }
     });
     return 'mediatype:movies AND (' + clauses.join(' OR ') + ')';
   }
