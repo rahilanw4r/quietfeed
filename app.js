@@ -50,13 +50,23 @@
     return n >= 1e6 ? (n/1e6).toFixed(1).replace(/\.0$/,'') + 'M' : n >= 1e3 ? (n/1e3).toFixed(1).replace(/\.0$/,'') + 'K' : n ? n.toLocaleString() : '';
   }
   function queryForSearch() {
-    const parts = ['mediatype:movies'];
     const term = [state.query, state.category].filter(Boolean).join(' ').trim();
-    if (term) {
-      const phrase = term.replace(/["\\{}\[\]^~*?:()]/g, ' ').replace(/\s+/g, ' ').trim();
-      if (phrase) parts.push('AND (title:"' + phrase + '" OR description:"' + phrase + '" OR subject:"' + phrase + '" OR creator:"' + phrase + '")');
-    }
-    return parts.join(' ');
+    if (!term) return 'mediatype:movies';
+    // Use both phrase matching and all-token matching across the useful metadata
+    // fields. This is less brittle than requiring one exact phrase in one field.
+    const clean = term.normalize('NFKC').replace(/[\\u0000-\\u001f]/g, ' ')
+      .replace(/[+\\-!(){}\\[\\]^"~*?:\\\\/]/g, ' ')
+      .replace(/\\s+/g, ' ').trim().slice(0, 120);
+    if (!clean) return 'mediatype:movies';
+    const phrase = '"' + clean + '"';
+    const tokens = clean.split(/\\s+/).filter(Boolean).slice(0, 8);
+    const fields = ['title','creator','subject','description'];
+    const clauses = [];
+    fields.forEach(field => {
+      clauses.push(field + ':' + phrase);
+      if (tokens.length > 1) clauses.push(field + ':(' + tokens.map(token => '"' + token + '"').join(' AND ') + ')');
+    });
+    return 'mediatype:movies AND (' + clauses.join(' OR ') + ')';
   }
   function playableFiles(files) {
     return (files || []).filter(file => {
@@ -130,7 +140,7 @@
     params.set('rows', String(PAGE_SIZE));
     params.set('page', String(page));
     params.set('output','json');
-    params.append('sort[]', state.sort);
+    params.append('sort[]', state.query || state.category ? 'downloads desc' : 'downloads desc');
     const response = await fetch(SEARCH_API + '?' + params.toString(), {signal:AbortSignal.timeout(18000)});
     if (!response.ok) throw new Error('Internet Archive search returned ' + response.status);
     const data = await response.json();
@@ -159,10 +169,11 @@
   function renderGrid() {
     const list = state.results;
     $('videoGrid').innerHTML = list.map(renderCard).join('');
-    $('resultCount').textContent = list.length ? list.length + ' playable videos' : '';
+    $('resultCount').textContent = list.length ? list.length + (list.length === 1 ? ' playable video' : ' playable videos') : '';
     $('emptyState').classList.toggle('hidden', list.length > 0);
     $('loadMoreWrap').classList.toggle('hidden', !state.hasMore || state.view === 'saved' || state.view === 'history');
     $('filterRow').classList.toggle('hidden', state.view === 'saved' || state.view === 'history');
+    $('searchSuggestions').classList.toggle('hidden', state.view !== 'home' || Boolean(state.query || state.category));
   }
   async function loadFeed({reset=true}={}) {
     if (state.loading) return;
@@ -280,8 +291,8 @@
     state.query = '';
     state.category = '';
     state.sort = 'downloads desc';
-    $('sortSelect').value = state.sort;
     $('searchInput').value = '';
+    $('searchSuggestions').classList.toggle('hidden', view !== 'home');
     $('theater').classList.add('hidden');
     $('shortsView').classList.add('hidden');
     $('contentView').classList.remove('hidden');
@@ -309,7 +320,8 @@
     $('shortsView').classList.add('hidden');
     $('contentView').classList.remove('hidden');
     document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'home'));
-    heading('Search results', 'Internet Archive videos matching “' + value + '”.', 'SEARCH THE ARCHIVE');
+    heading('Search results', 'Results from the Internet Archive for “' + value + '”.', 'SEARCH THE ARCHIVE');
+    $('searchSuggestions').classList.add('hidden');
     $('sidebar').classList.remove('open');
     await loadFeed({reset:true});
   }
@@ -394,13 +406,18 @@
     if (next) { const video = state.results.find(v => v.id === next.dataset.nextId); if (video) openWatch(video); }
   });
   $('searchForm').addEventListener('submit', event => { event.preventDefault(); search($('searchInput').value); });
+  $('searchSuggestions').addEventListener('click', event => {
+    const chip = event.target.closest('[data-search-term]');
+    if (!chip) return;
+    $('searchInput').value = chip.dataset.searchTerm;
+    search(chip.dataset.searchTerm);
+  });
   $('loadMore').addEventListener('click', async () => {
     if (state.loading || !state.hasMore) return;
     state.page++;
     await loadFeed({reset:false});
   });
   $('refreshButton').addEventListener('click', () => state.view === 'shorts' ? showShorts() : loadFeed({reset:true}));
-  $('sortSelect').addEventListener('change', () => { state.sort = $('sortSelect').value; loadFeed({reset:true}); });
   $('themeToggle').addEventListener('click', () => {
     document.body.classList.toggle('dark');
     const dark = document.body.classList.contains('dark');
@@ -432,6 +449,7 @@
     const tag = document.activeElement?.tagName;
     const typing = tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable;
     if (event.key === '/' && !typing) { event.preventDefault(); $('searchInput').focus(); }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); $('searchInput').focus(); $('searchInput').select(); }
     if (event.key === 'Escape') {
       if ($('sidebar').classList.contains('open')) $('sidebar').classList.remove('open');
       else if (!$('theater').classList.contains('hidden')) goBack();
