@@ -149,7 +149,7 @@
       if (!record.metadata) return fallbackArchiveItem(item);
       const files = Array.isArray(record.files) ? record.files : [];
       const restrictedVideoFiles = files.some(candidate => candidate.private &&
-        /\\.(mp4|m4v|webm|ogv|ogg|avi|mkv|mov|mpeg|mpg|m2v|flv|wmv|ts|m2ts|3gp)$/i.test(String(candidate.name || '')));
+        /\.(mp4|m4v|webm|ogv|ogg|avi|mkv|mov|mpeg|mpg|m2v|flv|wmv|ts|m2ts|3gp)$/i.test(String(candidate.name || '')));
       const directFile = playableFiles(files)[0] || null;
       // Internet Archive movie items can contain formats browsers cannot play
       // natively. Keep the catalogue record and use Archive's own embedded player.
