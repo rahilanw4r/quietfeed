@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#f5f4f0" />
-  <meta name="description" content="QuietFeed — search and watch playable videos from the Internet Archive." />
-  <title>QuietFeed — Internet Archive Video Library</title>
+  <meta name="theme-color" content="#f7f8f6" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="description" content="QuietFeed is a calm, private way to discover and watch playable films and videos from the Internet Archive." />
+  <title>QuietFeed — Discover the Archive</title>
   <link rel="preconnect" href="https://archive.org" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -17,11 +18,10 @@
       </a>
       <div class="side-label">DISCOVER</div>
       <nav class="main-nav" aria-label="Main navigation">
-        <button class="nav-item active" data-view="home"><span class="nav-icon">⌂</span>Home</button>
-        <button class="nav-item" data-view="shorts"><span class="nav-icon">▯</span>Shorts</button>
-        
-        <button class="nav-item" data-view="saved"><span class="nav-icon">♡</span>Saved</button>
-        <button class="nav-item" data-view="history"><span class="nav-icon">↺</span>History</button>
+        <button class="nav-item active" data-view="home"><span class="nav-icon" aria-hidden="true">⌂</span>Home</button>
+        <button class="nav-item" data-view="shorts"><span class="nav-icon" aria-hidden="true">▯</span>Shorts</button>
+        <button class="nav-item" data-view="saved"><span class="nav-icon" aria-hidden="true">♡</span>Saved</button>
+        <button class="nav-item" data-view="history"><span class="nav-icon" aria-hidden="true">↺</span>History</button>
       </nav>
       <div class="side-divider"></div>
       <div class="side-label">TOPICS</div>
@@ -33,7 +33,7 @@
         <button class="topic-item" data-category="Comedy">Comedy</button>
         <button class="topic-item" data-category="Science">Science</button>
         <button class="topic-item" data-category="News">News</button>
-        <button class="topic-item" data-category="Animation">Movies & animation</button>
+        <button class="topic-item" data-category="Animation">Movies &amp; animation</button>
         <button class="topic-item" data-category="Documentary">Documentaries</button>
         <button class="topic-item" data-category="History">History</button>
         <button class="topic-item" data-category="Education">Education</button>
@@ -41,19 +41,19 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="privacy-note"><span class="privacy-dot"></span><span>Private by default<br/><small>No account. No QuietFeed analytics.</small></span></div>
-        <button class="theme-toggle" id="themeToggle"><span id="themeIcon">☾</span><span id="themeLabel">Dark appearance</span></button>
+        <button class="theme-toggle" id="themeToggle"><span id="themeIcon" aria-hidden="true">☾</span><span id="themeLabel">Dark appearance</span></button>
         <div class="side-foot">QuietFeed · Internet Archive</div>
       </div>
     </aside>
 
     <main class="main-area">
       <header class="topbar">
-        <button class="mobile-menu icon-button" id="menuToggle" aria-label="Open menu">☰</button>
+        <button class="mobile-menu icon-button" id="menuToggle" aria-label="Open menu" aria-expanded="false">☰</button>
         <div class="mobile-brand">quietfeed</div>
         <form class="search-form" id="searchForm" role="search">
-          <span class="search-symbol">⌕</span>
+          <span class="search-symbol" aria-hidden="true">⌕</span>
           <input id="searchInput" type="search" placeholder="Search videos, creators, topics…" autocomplete="off" aria-label="Search videos" />
-          <kbd>/</kbd>
+          <kbd aria-hidden="true">/</kbd>
           <button type="submit" class="search-submit">Search</button>
         </form>
         <button class="icon-button" id="refreshButton" title="Refresh feed" aria-label="Refresh feed">↻</button>
@@ -66,11 +66,11 @@
         </div>
         <div class="filter-row" id="filterRow">
           <div class="chip-group"><label class="sort-label" for="sortSelect">Sort by</label><select class="filter-chip sort-select" id="sortSelect"><option value="downloads desc">Most downloaded</option><option value="publicdate desc">Recently added</option><option value="date desc">Release date</option><option value="titleSorter asc">Title A–Z</option></select></div>
-          <span class="result-count" id="resultCount"></span>
+          <span class="result-count" id="resultCount" aria-live="polite"></span>
         </div>
         <div class="video-grid" id="videoGrid" aria-live="polite"></div>
         <div class="load-more-wrap" id="loadMoreWrap"><button class="load-more" id="loadMore">Load more</button></div>
-        <div class="empty-state hidden" id="emptyState"><div class="empty-mark">—</div><h2 id="emptyTitle">Nothing here yet</h2><p id="emptyText">Try another topic or check back in a moment.</p><button class="text-button" id="emptyAction">Explore videos</button></div>
+        <div class="empty-state hidden" id="emptyState"><div class="empty-mark" aria-hidden="true">—</div><h2 id="emptyTitle">Nothing here yet</h2><p id="emptyText">Try another topic or check back in a moment.</p><button class="text-button" id="emptyAction">Explore videos</button></div>
       </section>
 
       <section class="theater hidden" id="theater">
@@ -91,7 +91,7 @@
       </section>
     </main>
   </div>
-  <div class="toast" id="toast" role="status"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="./app.js" defer></script>
 </body>
 </html>
