@@ -189,6 +189,7 @@
     $('filterRow').classList.toggle('hidden', state.view === 'saved' || state.view === 'history');
   }
   function changeView(view) {
+    state.requestId++; state.loading = false;
     state.view = view; state.query = ''; state.category = ''; state.source = 'all'; state.searchMode = false;
     $('searchInput').value = ''; $('theater').classList.add('hidden'); $('shortsView').classList.add('hidden'); $('contentView').classList.remove('hidden');
     document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === view));
@@ -266,6 +267,7 @@
   }
   async function search(query) {
     const q = query.trim(); if (!q) return;
+    state.requestId++; state.loading = false;
     state.view = 'home'; state.query = q; state.category = ''; state.source = 'all';
     $('theater').classList.add('hidden'); $('shortsView').classList.add('hidden'); $('contentView').classList.remove('hidden');
     document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.view === 'home'));
@@ -324,6 +326,7 @@
     if (nav) { e.preventDefault(); changeView(nav.dataset.view); return; }
     const topic = e.target.closest('[data-category]');
     if (topic) {
+      state.requestId++; state.loading = false;
       state.view='home'; state.category=topic.dataset.category; state.query=''; state.source='all';
       $('theater').classList.add('hidden'); $('shortsView').classList.add('hidden'); $('contentView').classList.remove('hidden');
       setHeading(topic.dataset.category, 'Videos from public sources about ' + topic.dataset.category.toLowerCase() + '.', 'BROWSE TOPICS');
