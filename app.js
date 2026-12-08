@@ -10,9 +10,9 @@
     results: [], shorts: [], shortIndex: 0, shortTopic: 'all',
     current: null, loading: false, hasMore: true, requestId: 0
   };
-  const savedRecords = readStore('quietfeed:saved', []).filter(v => v && v.id);
+  const savedRecords = readStore('quietfeed:saved', []).filter(v => v && v.id && v.id.startsWith('ia:')).map(v => ({...v, identifier:v.identifier || v.id.slice(3)}));
   const saved = new Set(savedRecords.map(v => v.id));
-  let history = readStore('quietfeed:history', []).filter(v => v && v.id);
+  let history = readStore('quietfeed:history', []).filter(v => v && v.id && v.id.startsWith('ia:')).map(v => ({...v, identifier:v.identifier || v.id.slice(3)}));
   const library = new Map([...savedRecords, ...history].map(v => [v.id, v]));
   let toastTimer;
 
@@ -344,7 +344,7 @@
     player.autoplay = true;
     player.playsInline = true;
     player.poster = video.thumbnail;
-    player.onerror = () => playbackShortFallback(video);
+    player.onerror = () => playbackFallback($('shortPlayer'), video);
     $('shortPlayer').appendChild(player);
     const overlay = document.createElement('div');
     overlay.className = 'short-overlay';
