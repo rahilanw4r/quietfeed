@@ -250,7 +250,7 @@
   }
   function cleanSearchText(value) {
     return String(value || '').normalize('NFKC').toLowerCase()
-      .replace(/[^\\p{L}\\p{N}\\s]/gu,' ').replace(/\\s+/g,' ').trim();
+      .replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
   }
   function titleMatchScore(title, query) {
     if (!query) return 0;
